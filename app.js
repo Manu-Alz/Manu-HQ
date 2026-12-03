@@ -2061,8 +2061,8 @@ function cmdkItems(q) {
     { k: "Acción", label: "Anotar una idea de video", hint: "Contenido", go: "contenido", focus: "form[data-form=solin] input" },
     { k: "Acción", label: "Agregar un libro", hint: "Lectura", go: "lectura", focus: "#book-q" },
     { k: "Acción", label: "Pegar una foto", hint: "Fotos", go: "media" },
-    { k: "Acción", label: "Abrir Spotify", hint: "Música", run: () => $("#mini-open").click() },
-    { k: "Acción", label: "Abrir SoundCloud", hint: "Música", run: () => $("#scmini-open").click() },
+    { k: "Acción", label: "Abrir Men", hint: "Spotify", run: () => $("#mini-open").click() },
+    { k: "Acción", label: "Abrir Hardtekk Men", hint: "SoundCloud", run: () => $("#scmini-open").click() },
   ];
   const secs = NAV.flatMap((g) => g.items.map(([id, label]) => ({ k: "Ir a", label, hint: g.group || "", go: id, icon: id })));
   const items = terms.length ? [...secs, ...acts].filter((x) => hit(`${x.label} ${x.hint}`)) : [...acts.slice(0, 4), ...secs];
@@ -2638,7 +2638,7 @@ function tryPlay(n = 25) {
 }
 function updateMini() {
   $("#mini").classList.toggle("on", isPlaying);
-  $("#mini-title").textContent = nowName() || "Música";
+  $("#mini-title").textContent = "Men";   // el reproductor tiene nombre propio; el tema se ve al pasar el mouse
   $("#mini-open").title = nowName();
   $("#mini-play").setAttribute("aria-label", isPlaying ? "Pausar" : "Reproducir");
 }
@@ -2801,7 +2801,7 @@ const scPause = () => { if (scw && scPlaying) scw.pause(); };
 
 function updateSc() {
   $("#scmini").classList.toggle("on", scPlaying);
-  $("#scmini-title").textContent = scName() || "SoundCloud";
+  $("#scmini-title").textContent = "Hardtekk Men";
   $("#scmini-open").title = scName();
   $("#scmini-play").setAttribute("aria-label", scPlaying ? "Pausar SoundCloud" : "Reproducir SoundCloud");
 }
