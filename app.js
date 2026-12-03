@@ -2061,8 +2061,8 @@ function cmdkItems(q) {
     { k: "Acción", label: "Anotar una idea de video", hint: "Contenido", go: "contenido", focus: "form[data-form=solin] input" },
     { k: "Acción", label: "Agregar un libro", hint: "Lectura", go: "lectura", focus: "#book-q" },
     { k: "Acción", label: "Pegar una foto", hint: "Fotos", go: "media" },
-    { k: "Acción", label: "Abrir Men", hint: "Spotify", run: () => $("#mini-open").click() },
-    { k: "Acción", label: "Abrir Hardtekk Men", hint: "SoundCloud", run: () => $("#scmini-open").click() },
+    { k: "Acción", label: "Abrir Spotify (Men)", hint: "Música", run: () => $("#mini-open").click() },
+    { k: "Acción", label: "Abrir SoundCloud (Hardtekk Men)", hint: "Música", run: () => $("#scmini-open").click() },
   ];
   const secs = NAV.flatMap((g) => g.items.map(([id, label]) => ({ k: "Ir a", label, hint: g.group || "", go: id, icon: id })));
   const items = terms.length ? [...secs, ...acts].filter((x) => hit(`${x.label} ${x.hint}`)) : [...acts.slice(0, 4), ...secs];
@@ -2636,12 +2636,79 @@ function tryPlay(n = 25) {
   if (embedCtl) embedCtl.play();
   if (n > 0) setTimeout(() => tryPlay(n - 1), 1200);
 }
-function updateMini() {
-  $("#mini").classList.toggle("on", isPlaying);
-  $("#mini-title").textContent = "Men";   // el reproductor tiene nombre propio; el tema se ve al pasar el mouse
-  $("#mini-open").title = nowName();
-  $("#mini-play").setAttribute("aria-label", isPlaying ? "Pausar" : "Reproducir");
+/* Botón de arriba: portada, título y una segunda línea. Si el título no entra, se desliza mientras suena */
+function setPill(p, title, sub, img) {
+  const t = $(`#${p}-title`), c = $(`#${p}-cov`);
+  if (t.textContent !== title) t.textContent = title;
+  $(`#${p}-sub`).textContent = sub;
+  c.style.backgroundImage = img ? `url('${img.replace(/'/g, "%27")}')` : "";
+  c.classList.toggle("has", !!img);
+  requestAnimationFrame(() => {
+    const over = t.offsetWidth - t.parentElement.clientWidth;
+    t.parentElement.classList.toggle("long", over > 2);
+    t.style.setProperty("--run", `${-Math.max(0, over)}px`);
+  });
 }
+/* Barra "Sonando ahora" dentro de cada menú */
+function setNp(id, o) {
+  const el = $(id);
+  const html = `<span class="np-cov" ${o.img ? `style="background-image:url('${esc(o.img)}')"` : ""}></span>
+    <span class="np-t"><small>${o.on ? "Sonando ahora" : "En pausa"}</small><b>${esc(o.title)}</b><span>${esc(o.sub)}</span></span>
+    <span class="np-ctl">
+      <button type="button" data-np="prev" ${o.can ? "" : "disabled"} aria-label="Anterior" title="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 5.5v13L9.5 12z"/></svg></button>
+      <button type="button" data-np="toggle" class="np-play" aria-label="${o.on ? "Pausar" : "Reproducir"}"><svg viewBox="0 0 24 24"><path d="${o.on ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5.5v13l11-6.5z"}"/></svg></button>
+      <button type="button" data-np="next" ${o.can ? "" : "disabled"} aria-label="Siguiente" title="Siguiente"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 5.5v13l9.5-6.5z"/></svg></button>
+    </span>`;
+  if (el.dataset.k !== html) { el.dataset.k = html; el.innerHTML = html; }
+}
+const spItem = () => S.music.find((x) => x.uri === nowM.uri);
+function spNow() {
+  const x = spItem(), list = x?.name || nowM.name || "", tr = nowM.track;
+  return {
+    title: tr?.name || list || "Música",
+    sub: tr?.name && list ? list : list ? KIND_ES[x?.kind || nowM.uri.split(":")[1]] || "Spotify" : "Spotify",
+    img: tr?.img || x?.img || nowM.img || "", on: isPlaying, can: S.music.length > (x ? 1 : 0),
+  };
+}
+const spOembed = async (uri) => {
+  const [, kind, id] = uri.split(":");
+  const r = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/${kind}/${id}`));
+  if (!r.ok) throw new Error("sin datos");
+  const j = await r.json(); return { name: j.title || "", img: j.thumbnail_url || "" };
+};
+/* Nombre de lo que suena aunque no esté en mi lista, y la canción de ahora dentro de una playlist o álbum */
+const spAsked = new Set();
+async function spLookup(uri, asTrack) {
+  const key = (asTrack ? "t:" : "n:") + uri + nowM.uri;
+  if (spAsked.has(key)) return;
+  spAsked.add(key);
+  const base = nowM;
+  try {
+    const m = await spOembed(uri);
+    if (base !== nowM) return;
+    if (asTrack) nowM.track = { uri, ...m }; else Object.assign(nowM, m);
+    lsSet(MUSIC_LAST, JSON.stringify(nowM)); updateMini();
+  } catch (e) { spAsked.delete(key); }
+}
+function updateMini() {
+  const o = spNow();
+  $("#mini").classList.toggle("on", isPlaying);
+  setPill("mini", o.title, o.sub, o.img);
+  setNp("#mm-np", o);
+  $("#mini-open").title = `${o.title} · ${o.sub}`;
+  $("#mini-play").setAttribute("aria-label", isPlaying ? "Pausar" : "Reproducir");
+  if (!spItem() && !nowM.name) spLookup(nowM.uri, false);
+}
+function spStep(dir) {
+  const n = S.music.length; if (!n) return;
+  const i = S.music.findIndex((x) => x.uri === nowM.uri);
+  const next = S.music[i < 0 ? 0 : (i + dir + n) % n];
+  if (next.uri !== nowM.uri) playUri(next.uri);
+}
+$("#mm-np").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-np]")?.dataset.np;
+  if (k === "toggle") $("#mini-play").click(); else if (k) spStep(k === "next" ? 1 : -1);
+});
 function playUri(uri) {
   if (uri === nowM.uri && embedCtl) { wantPlay = false; embedCtl.togglePlay(); return; }   // el mismo: pausa o sigue
   nowM = { uri }; lsSet(MUSIC_LAST, JSON.stringify(nowM));
@@ -2766,6 +2833,7 @@ function initMusic() {
         isPlaying = !d.isPaused;
         if (isPlaying) wantPlay = false;   // ya arrancó: no volver a forzar el play si después pausás
         if (isPlaying && !was) scPause();   // que no suenen Spotify y SoundCloud a la vez
+        if (/^spotify:(track|episode):/.test(d.playingURI || "") && d.playingURI !== nowM.uri && d.playingURI !== nowM.track?.uri) spLookup(d.playingURI, true);
         $("#mini-prog").style.width = d.duration ? Math.min(100, (d.position / d.duration) * 100) + "%" : "0%";
         if (was !== isPlaying) { updateMini(); if (musicOpen()) renderMusic(); }
       });
@@ -2799,12 +2867,47 @@ const scName = () => scNow?.title || S.sc.find((x) => x.url === scNow?.url)?.nam
 const spPause = () => { if (embedCtl && isPlaying) { wantPlay = false; embedCtl.pause(); } };   // que no suenen los dos a la vez
 const scPause = () => { if (scw && scPlaying) scw.pause(); };
 
+function scState() {
+  const x = S.sc.find((m) => m.url === scNow?.url);
+  return {
+    title: scNow?.title || x?.name || "SoundCloud",
+    sub: scNow?.artist || (scNow ? scShort(scNow.url).split("/")[0] : "Elegí algo para escuchar"),
+    img: scNow?.img || x?.img || "", on: scPlaying, can: !!scNow,
+  };
+}
 function updateSc() {
+  const o = scState();
   $("#scmini").classList.toggle("on", scPlaying);
-  $("#scmini-title").textContent = "Hardtekk Men";
-  $("#scmini-open").title = scName();
+  setPill("scmini", o.title, o.sub, o.img);
+  setNp("#sc-np", o);
+  $("#scmini-open").title = `${o.title} · ${o.sub}`;
   $("#scmini-play").setAttribute("aria-label", scPlaying ? "Pausar SoundCloud" : "Reproducir SoundCloud");
 }
+function scListStep(dir) {
+  const n = S.sc.length; if (!n) return;
+  const i = S.sc.findIndex((x) => x.url === scNow?.url);
+  const next = S.sc[i < 0 ? 0 : (i + dir + n) % n];
+  if (next.url !== scNow?.url) scPlayUrl(next.url);
+}
+/* Dentro de una playlist avanza ahí; en el borde (o en una canción suelta) sigue con mi lista */
+function scStep(dir) {
+  if (!scw) return scListStep(dir);
+  scw.getSounds((all) => scw.getCurrentSoundIndex((k) => {
+    if (all.length > 1 && k + dir >= 0 && k + dir < all.length) dir > 0 ? scw.next() : scw.prev();
+    else scListStep(dir);
+  }));
+}
+function scFinished() {
+  scw.getSounds((all) => scw.getCurrentSoundIndex((k) => {
+    if (all.length > 1 && k < all.length - 1) return;   // la playlist sigue sola
+    if (S.sc.some((x) => x.url === scNow?.url) && S.sc.length > 1) scListStep(1);
+  }));
+}
+const scTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+$("#sc-np").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-np]")?.dataset.np;
+  if (k === "toggle") $("#scmini-play").click(); else if (k) scStep(k === "next" ? 1 : -1);
+});
 function scApi() {   // la API de SoundCloud se carga recién cuando la usás
   if (window.SC?.Widget) return Promise.resolve();
   return scApiP || (scApiP = new Promise((res, rej) => {
@@ -2819,15 +2922,19 @@ function scBind() {
   scw.bind(E.READY, () => { scw.setVolume(scVol()); scInfo(); });
   scw.bind(E.PLAY, () => { scPlaying = true; spPause(); refresh(); scInfo(); });
   scw.bind(E.PAUSE, () => { scPlaying = false; refresh(); });
-  scw.bind(E.FINISH, () => { scPlaying = false; refresh(); });
-  scw.bind(E.PLAY_PROGRESS, (e) => { $("#scmini-prog").style.width = Math.min(100, (e.relativePosition || 0) * 100) + "%"; });
+  scw.bind(E.FINISH, () => { scPlaying = false; refresh(); scFinished(); });
+  scw.bind(E.PLAY_PROGRESS, (e) => {
+    const r = Math.min(1, e.relativePosition || 0);
+    $("#scmini-prog").style.width = r * 100 + "%";
+    if (r > 0) $("#scmini-open").title = `${scState().title} · ${scTime(e.currentPosition)} / ${scTime(e.currentPosition / r)}`;
+  });
   scw.bind(E.ERROR, () => toast("SoundCloud no pudo reproducir ese link"));
 }
 function scInfo() {   // el título de lo que suena (en una playlist, la canción de ahora)
   if (!scw) return;
   scw.getCurrentSound((s) => {
     if (!s || !scNow) return;
-    scNow.title = s.title + (s.user?.username ? " · " + s.user.username : "");
+    scNow.title = s.title; scNow.artist = s.user?.username || ""; scNow.img = s.artwork_url || s.user?.avatar_url || "";
     lsSet(SC_LAST, JSON.stringify(scNow)); updateSc();
   });
 }
