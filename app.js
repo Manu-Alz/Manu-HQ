@@ -3126,7 +3126,7 @@ function fxEnter() {
 function burst(el) {
   if (calm()) return;
   const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const colors = ["var(--accent)", "var(--accent2, #7b5cff)", "var(--green)", "var(--amber)", "#ff7a3c"];
+  const colors = ["#8b5cf6", "#e879f9", "#f9a8d4", "var(--green)", "#fff"];
   for (let i = 0; i < 18; i++) {
     const p = document.createElement("i"); p.className = "spark";
     p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]}`;
@@ -3188,10 +3188,6 @@ document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key ==
     };
     requestAnimationFrame(draw);
     if (fine) {
-      const halo = document.createElement("i"); halo.id = "halo"; halo.setAttribute("aria-hidden", "true"); document.body.appendChild(halo);
-      let hx = -999, hy = -999;
-      const follow = () => { hx += (mouse.x - hx) * 0.16; hy += (mouse.y - hy) * 0.16; halo.style.transform = `translate(${hx}px, ${hy}px)`; requestAnimationFrame(follow); };
-      requestAnimationFrame(follow);
       document.addEventListener("pointerdown", (e) => {
         const w = document.createElement("i"); w.className = "wave"; w.style.left = e.clientX + "px"; w.style.top = e.clientY + "px";
         (e.target.closest?.("dialog[open]") || document.body).appendChild(w);
