@@ -1473,3 +1473,53 @@ html[data-theme=claro] .np-t small { color: var(--text-2); }
   .np { gap: 10px; padding: 8px; } .np-cov { width: 44px; height: 44px; } .np-ctl button { width: 32px; height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { .mini.on .mini-title.long > span { animation: none; max-width: 100%; overflow: hidden; } }
+
+/* =========================================================
+   Vida
+   ========================================================= */
+/* Fondo: dos luces suaves que se mueven. Cuando suena música toman su color */
+body::before, body::after { content: ""; position: fixed; z-index: -1; width: 70vmax; height: 70vmax; border-radius: 50%; pointer-events: none; opacity: .17; transition: background 1.2s, opacity 1.2s; }
+body::before { top: -38vmax; right: -22vmax; background: radial-gradient(closest-side, var(--accent), transparent); animation: aur1 19s ease-in-out infinite alternate; }
+body::after { bottom: -42vmax; left: -18vmax; background: radial-gradient(closest-side, #7b5cff, transparent); animation: aur2 23s ease-in-out infinite alternate; }
+@keyframes aur1 { to { transform: translate(-18vmax, 14vmax) scale(1.2); } }
+@keyframes aur2 { to { transform: translate(22vmax, -12vmax) scale(.85); } }
+body:has(#mini.on)::before { background: radial-gradient(closest-side, #1db954, transparent); opacity: .22; animation-duration: 7s; }
+body:has(#scmini.on)::after { background: radial-gradient(closest-side, #ff7a3c, transparent); opacity: .22; animation-duration: 7s; }
+html[data-theme=claro] body::before, html[data-theme=claro] body::after { opacity: .13; }
+
+/* Entrada de cada sección: las tarjetas suben en cadena y las barras se llenan */
+#view.enter :is(.card, .kpi, .dtile) { animation: rise .55s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
+#view.enter :is(.bar > i, .progress > div, .hbar .ht i) { animation: grow 1s .25s cubic-bezier(.2,.8,.2,1) backwards; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+#view.enter .sbar .sb-track i { animation: growUp .8s .25s cubic-bezier(.2,.8,.2,1) backwards; transform-origin: bottom; }
+@keyframes growUp { from { transform: scaleY(0); } }
+#view.enter .ring .rg-fg { animation: ringIn 1.2s .2s ease-out backwards; }
+@keyframes ringIn { from { stroke-dasharray: 0 1000; } }
+
+/* Luz que sigue al mouse y tarjetas que responden */
+@media (hover: hover) {
+  .card:hover, .kpi:hover, .dtile:hover { background-image: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(var(--accent-rgb), .085), transparent 65%); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+  .hb, .srow, .dtile { transition: transform .18s cubic-bezier(.3,1.6,.5,1), border-color .15s, background-color .15s; }
+  .hb:hover, .dtile:hover { transform: translateY(-3px); }
+  .srow:hover { transform: translateX(3px); }
+  nav a svg { transition: transform .25s cubic-bezier(.3,1.8,.5,1); }
+  nav a:hover svg { transform: scale(1.22) rotate(-8deg); }
+  .btn:hover { transform: translateY(-1px); }
+}
+.btn:active, .hb:active { transform: scale(.96); }
+nav a.active svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), .8)); }
+
+/* Brillos */
+.page-head h1 { background: linear-gradient(100deg, var(--text) 35%, var(--accent) 50%, #a58bff 58%, var(--text) 72%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 9s ease-in-out infinite; width: fit-content; max-width: 100%; }
+@keyframes shine { 0%, 55% { background-position: 100% 0; } 90%, 100% { background-position: 0% 0; } }
+.hero .btn-primary { position: relative; overflow: hidden; }
+.hero .btn-primary::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.38), transparent); animation: sweep 4.5s ease-in-out infinite; }
+@keyframes sweep { 0%, 65% { left: -60%; } 100% { left: 130%; } }
+.mini.on { animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 18px -2px color-mix(in srgb, var(--pc, var(--accent)) 60%, transparent); } }
+.np:has(.np-play[aria-label=Pausar]) .np-cov { animation: beat 1.8s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.06); } }
+.spark { position: fixed; z-index: 200; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) { body::before, body::after, .page-head h1, .hero .btn-primary::after, .mini.on, .np .np-cov { animation: none !important; } }

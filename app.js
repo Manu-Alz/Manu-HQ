@@ -2012,8 +2012,11 @@ function renderNav() {
 const routeLabel = (r) => NAV.flatMap((g) => g.items).find(([id]) => id === r)?.[1] || "Inicio";
 function render() {
   renderNav();
-  $("#view").innerHTML = VIEWS[route()]();
+  const v = $("#view"), r = route(), fresh = v.dataset.r !== r;
+  v.dataset.r = r;
+  v.innerHTML = VIEWS[r]();
   enhanceView();
+  if (fresh) setTimeout(fxEnter);
   $("#top-sync").innerHTML = syncBadge();
   document.title = route() === "inicio" ? "Manu HQ" : `${routeLabel(route())} · Manu HQ`;
   refreshPop();
@@ -3098,3 +3101,54 @@ $("#theme-pop").addEventListener("click", (e) => { const b = e.target.closest("[
 document.addEventListener("click", (e) => { if (!$("#theme-pop").hidden && !e.target.closest(".theme-wrap")) toggleThemePop(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#theme-pop").hidden) { toggleThemePop(false); $("#theme-btn").focus(); } });
 applyTheme((() => { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } })() || "noche");
+
+/* =========================================================
+   Vida: entrada de cada sección, números que suben, luz que
+   sigue al mouse y un festejo al marcar algo como hecho.
+   Todo se apaga si el sistema pide menos movimiento.
+   ========================================================= */
+function calm() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
+function fxEnter() {
+  const v = $("#view");
+  if (calm()) return;
+  v.classList.remove("enter"); void v.offsetWidth; v.classList.add("enter");
+  v.querySelectorAll(".card, .kpi, .dtile").forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
+  clearTimeout(fxEnter.t); fxEnter.t = setTimeout(() => v.classList.remove("enter"), 1600);
+  v.querySelectorAll(".kpi .v, .srow .sv, .dtile b").forEach((el) => {
+    const n = el.firstChild;
+    if (!n || n.nodeType !== 3 || !/^\s*\d+\s*$/.test(n.nodeValue) || +n.nodeValue < 2) return;
+    const to = +n.nodeValue, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 800); n.nodeValue = String(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); };
+    n.nodeValue = "0"; requestAnimationFrame(step);
+    setTimeout(() => (n.nodeValue = String(to)), 900);   // por si la pestaña está en segundo plano
+  });
+}
+function burst(el) {
+  if (calm()) return;
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const colors = ["var(--accent)", "var(--accent2, #7b5cff)", "var(--green)", "var(--amber)", "#ff7a3c"];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement("i"); p.className = "spark";
+    p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]}`;
+    document.body.appendChild(p);
+    const a = (i / 18) * Math.PI * 2 + Math.random() * 0.4, d = 30 + Math.random() * 45;
+    p.animate([
+      { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+      { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 22}px) rotate(${Math.random() * 360}deg) scale(0)`, opacity: 0 },
+    ], { duration: 550 + Math.random() * 350, easing: "cubic-bezier(.15,.7,.3,1)" }).onfinish = () => p.remove();
+  }
+}
+/* En captura: se mira el estado antes de que la vista se vuelva a dibujar */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest('[data-act="habit"]:not(.on), [data-act="gym-day"]:not(.on), [data-act="done-today"]:not(.btn-done)');
+  if (b) burst(b.querySelector(".ck") || b);
+}, true);
+document.addEventListener("change", (e) => { if (e.target.type === "checkbox" && e.target.checked) burst(e.target); }, true);
+document.addEventListener("pointermove", (e) => {
+  const c = e.target.closest?.(".card, .kpi, .dtile");
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  c.style.setProperty("--mx", `${e.clientX - r.left}px`); c.style.setProperty("--my", `${e.clientY - r.top}px`);
+}, { passive: true });
+$("#enter-btn").addEventListener("click", fxEnter);
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !$("#splash").classList.contains("hidden")) fxEnter(); }, true);
