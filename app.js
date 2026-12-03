@@ -3152,3 +3152,77 @@ document.addEventListener("pointermove", (e) => {
 }, { passive: true });
 $("#enter-btn").addEventListener("click", fxEnter);
 document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !$("#splash").classList.contains("hidden")) fxEnter(); }, true);
+
+/* Más vida: partículas de fondo que esquivan el mouse, estela del cursor,
+   onda al hacer clic, inclinación de tarjetas y frases que van rotando */
+{
+  const fine = matchMedia("(pointer: fine)").matches;
+  const mouse = { x: -999, y: -999 };
+  if (!calm()) {
+    const cv = document.createElement("canvas"); cv.id = "sky"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv);
+    const cx = cv.getContext("2d");
+    let W = 0, H = 0, dots = [];
+    const size = () => {
+      const k = Math.min(2, devicePixelRatio || 1);
+      W = innerWidth; H = innerHeight; cv.width = W * k; cv.height = H * k; cx.setTransform(k, 0, 0, k, 0, 0);
+      const n = Math.min(90, Math.round((W * H) / 16000));
+      dots = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 0.35, vy: -0.08 - Math.random() * 0.3, r: 0.7 + Math.random() * 1.6, px: 0, py: 0 }));
+    };
+    size(); addEventListener("resize", size);
+    let col = "", frame = 0;
+    const draw = () => {
+      const sp = isPlaying, sc = scPlaying, beat = sp || sc ? 2.6 : 1;
+      if (frame++ % 40 === 0) col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4d7cff";
+      cx.clearRect(0, 0, W, H);
+      cx.fillStyle = cx.strokeStyle = sc ? "#ff7a3c" : sp ? "#1db954" : col;
+      for (const d of dots) {
+        const dx = d.x - mouse.x, dy = d.y - mouse.y, m = Math.hypot(dx, dy);
+        if (m < 110 && m > 0) { d.px += (dx / m) * 0.5; d.py += (dy / m) * 0.5; }
+        d.px *= 0.93; d.py *= 0.93;
+        d.x = (d.x + d.vx * beat + d.px + W) % W; d.y = (d.y + d.vy * beat + d.py + H) % H;
+        const pulse = sp || sc ? 1 + 0.6 * Math.abs(Math.sin(frame / 14 + d.r * 3)) : 1;
+        cx.globalAlpha = 0.55; cx.beginPath(); cx.arc(d.x, d.y, d.r * pulse, 0, 7); cx.fill();
+        if (m < 150) { cx.globalAlpha = 0.35 * (1 - m / 150); cx.beginPath(); cx.moveTo(d.x, d.y); cx.lineTo(mouse.x, mouse.y); cx.stroke(); }
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+    if (fine) {
+      const halo = document.createElement("i"); halo.id = "halo"; halo.setAttribute("aria-hidden", "true"); document.body.appendChild(halo);
+      let hx = -999, hy = -999;
+      const follow = () => { hx += (mouse.x - hx) * 0.16; hy += (mouse.y - hy) * 0.16; halo.style.transform = `translate(${hx}px, ${hy}px)`; requestAnimationFrame(follow); };
+      requestAnimationFrame(follow);
+      document.addEventListener("pointerdown", (e) => {
+        const w = document.createElement("i"); w.className = "wave"; w.style.left = e.clientX + "px"; w.style.top = e.clientY + "px";
+        (e.target.closest?.("dialog[open]") || document.body).appendChild(w);
+        setTimeout(() => w.remove(), 600);
+      }, true);
+      /* Inclinación suave de las tarjetas chicas hacia el mouse */
+      let tilted = null;
+      const flat = () => { if (tilted) { tilted.style.transform = ""; tilted = null; } };
+      document.addEventListener("pointermove", (e) => {
+        const c = e.target.closest?.(".kpi, .dtile, .summary, .wd, .mc");
+        if (c !== tilted) flat();
+        if (!c) return;
+        const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        c.style.transform = `perspective(600px) rotateX(${-y * 7}deg) rotateY(${x * 9}deg) translateY(-3px)`;
+        tilted = c;
+      }, { passive: true });
+    }
+    document.addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => { mouse.x = mouse.y = -999; });
+    /* Entreno hecho: festejo grande */
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest('[data-act="done-today"]:not(.btn-done)'); if (!b) return;
+      const r = b.getBoundingClientRect();
+      [[0.1, 130], [0.9, 260], [0.5, 400]].forEach(([k, t]) => setTimeout(() => burst({ getBoundingClientRect: () => ({ left: r.left + r.width * k, top: r.top - 40 * (t / 200), width: 0, height: 0 }) }), t));
+    }, true);
+    /* La frase del inicio cambia sola */
+    let qi = quoteIdx;
+    setInterval(() => {
+      const q = $("#view .quote-line"); if (!q || document.hidden) return;
+      q.classList.add("out");
+      setTimeout(() => { qi = (qi + 1) % JUDO_QUOTES.length; q.innerHTML = `“${esc(JUDO_QUOTES[qi][0])}”<b>${esc(JUDO_QUOTES[qi][1])}</b>`; q.classList.remove("out"); }, 450);
+    }, 12000);
+  }
+}

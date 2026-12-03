@@ -1523,3 +1523,38 @@ nav a.active svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(var(--
 .spark { position: fixed; z-index: 200; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) { body::before, body::after, .page-head h1, .hero .btn-primary::after, .mini.on, .np .np-cov { animation: none !important; } }
+
+/* Cursor propio: flecha coral. En campos de texto queda el cursor de escribir */
+@media (pointer: fine) {
+  html, body { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 3l19 8.6-8.2 2.7-3 8.4z' fill='%23e8825b' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, default; }
+  a, button, select, summary, label, [data-act], [role=button], input[type=checkbox], input[type=range], input[type=file] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='7' cy='6' r='5.5' fill='%23e8825b' fill-opacity='.35'/%3E%3Cpath d='M6 5l21 9.5-9 3-3.4 9.3z' fill='%23ff9a6e' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E") 6 5, pointer !important; }
+  button:disabled { cursor: default !important; }
+  .project .grip { cursor: grab !important; }
+}
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+#halo { position: fixed; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; pointer-events: none; z-index: 90; background: radial-gradient(closest-side, rgba(232,130,91,.2), transparent); mix-blend-mode: screen; }
+html[data-theme=claro] #halo { mix-blend-mode: multiply; }
+.wave { position: fixed; z-index: 210; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 2px solid #ff9a6e; pointer-events: none; animation: wave .55s ease-out forwards; }
+@keyframes wave { to { transform: scale(4.5); opacity: 0; } }
+
+/* Más color y movimiento */
+body::before, body::after { opacity: .27; }
+html[data-theme=claro] body::before, html[data-theme=claro] body::after { opacity: .18; }
+body:has(#mini.on)::before, body:has(#scmini.on)::after { opacity: .36; }
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.hero { position: relative; }
+.hero::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--spin), transparent 0 55%, var(--accent) 72%, #a58bff 82%, #e8825b 90%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: spin 6s linear infinite; }
+@keyframes spin { to { --spin: 360deg; } }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), #a58bff, #e8825b, transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: slide 7s linear infinite; }
+@keyframes slide { from { background-position: -100% 0; } to { background-position: 200% 0; } }
+body:has(#mini.on) .topbar::after { animation-duration: 2.6s; }
+body:has(#scmini.on) .topbar::after { animation-duration: 2.6s; }
+.brand span, aside a span:only-child { transition: filter .3s; }
+a[href="#inicio"]:not(nav a) > span { animation: hue 8s ease-in-out infinite; }
+@keyframes hue { 50% { filter: hue-rotate(70deg) brightness(1.2); } }
+.page-head h1 { animation-duration: 6s; }
+.wd, .mc { transition: transform .15s ease-out, border-color .2s; }
+.kpi, .dtile, .summary { transition: transform .15s ease-out, border-color .2s; }
+.quote-line { transition: opacity .45s, transform .45s; }
+.quote-line.out { opacity: 0; transform: translateY(8px); }
+@media (prefers-reduced-motion: reduce) { .hero::before, .topbar::after, a[href="#inicio"]:not(nav a) > span { animation: none !important; } }
