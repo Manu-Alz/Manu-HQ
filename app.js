@@ -529,14 +529,14 @@ function weightChart() {
   const gy = y(goal);
   return `
   <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Evolución del peso">
-    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d7cff" stop-opacity=".35"/><stop offset="1" stop-color="#4d7cff" stop-opacity="0"/></linearGradient></defs>
-    <line x1="${P}" x2="${W - P}" y1="${gy}" y2="${gy}" stroke="#7b5cff" stroke-dasharray="6 6" />
+    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--accent)" stop-opacity="0"/></linearGradient></defs>
+    <line x1="${P}" x2="${W - P}" y1="${gy}" y2="${gy}" style="stroke:var(--accent-2)" stroke-dasharray="6 6" />
     <text x="${W - P}" y="${gy - 6}" fill="#a78bff" font-size="12" text-anchor="end" font-family="Geist Mono">meta caminando ${goal} kg</text>
     <text x="4" y="${y(max) + 4}" fill="#5d6580" font-size="11" font-family="Geist Mono">${max}</text>
     <text x="4" y="${y(min) + 4}" fill="#5d6580" font-size="11" font-family="Geist Mono">${min}</text>
     <polygon points="${area}" fill="url(#wg)" />
-    <polyline points="${line}" fill="none" stroke="#4d7cff" stroke-width="2.5" stroke-linejoin="round" />
-    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(+p.kg)}" r="3.5" fill="#4d7cff"><title>${fmtDate(p.date)}: ${p.kg} kg</title></circle>`).join("")}
+    <polyline points="${line}" fill="none" style="stroke:var(--accent)" stroke-width="2.5" stroke-linejoin="round" />
+    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(+p.kg)}" r="3.5" style="fill:var(--accent)"><title>${fmtDate(p.date)}: ${p.kg} kg</title></circle>`).join("")}
   </svg>`;
 }
 
@@ -3126,7 +3126,7 @@ function fxEnter() {
 function burst(el) {
   if (calm()) return;
   const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const colors = ["#8b5cf6", "#e879f9", "#f9a8d4", "var(--green)", "#fff"];
+  const colors = ["var(--accent)", "#cfeeea", "#7fb8d6", "var(--green)", "#fff"];
   for (let i = 0; i < 18; i++) {
     const p = document.createElement("i"); p.className = "spark";
     p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]}`;
@@ -3157,56 +3157,14 @@ document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key ==
    onda al hacer clic, inclinación de tarjetas y frases que van rotando */
 {
   const fine = matchMedia("(pointer: fine)").matches;
-  const mouse = { x: -999, y: -999 };
   if (!calm()) {
-    const cv = document.createElement("canvas"); cv.id = "sky"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv);
-    const cx = cv.getContext("2d");
-    let W = 0, H = 0, dots = [];
-    const size = () => {
-      const k = Math.min(2, devicePixelRatio || 1);
-      W = innerWidth; H = innerHeight; cv.width = W * k; cv.height = H * k; cx.setTransform(k, 0, 0, k, 0, 0);
-      const n = Math.min(90, Math.round((W * H) / 16000));
-      dots = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 0.35, vy: -0.08 - Math.random() * 0.3, r: 0.7 + Math.random() * 1.6, px: 0, py: 0 }));
-    };
-    size(); addEventListener("resize", size);
-    let col = "", frame = 0;
-    const draw = () => {
-      const sp = isPlaying, sc = scPlaying, beat = sp || sc ? 2.6 : 1;
-      if (frame++ % 40 === 0) col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4d7cff";
-      cx.clearRect(0, 0, W, H);
-      cx.fillStyle = cx.strokeStyle = sc ? "#ff7a3c" : sp ? "#1db954" : col;
-      for (const d of dots) {
-        const dx = d.x - mouse.x, dy = d.y - mouse.y, m = Math.hypot(dx, dy);
-        if (m < 110 && m > 0) { d.px += (dx / m) * 0.5; d.py += (dy / m) * 0.5; }
-        d.px *= 0.93; d.py *= 0.93;
-        d.x = (d.x + d.vx * beat + d.px + W) % W; d.y = (d.y + d.vy * beat + d.py + H) % H;
-        const pulse = sp || sc ? 1 + 0.6 * Math.abs(Math.sin(frame / 14 + d.r * 3)) : 1;
-        cx.globalAlpha = 0.55; cx.beginPath(); cx.arc(d.x, d.y, d.r * pulse, 0, 7); cx.fill();
-        if (m < 150) { cx.globalAlpha = 0.35 * (1 - m / 150); cx.beginPath(); cx.moveTo(d.x, d.y); cx.lineTo(mouse.x, mouse.y); cx.stroke(); }
-      }
-      requestAnimationFrame(draw);
-    };
-    requestAnimationFrame(draw);
     if (fine) {
       document.addEventListener("pointerdown", (e) => {
         const w = document.createElement("i"); w.className = "wave"; w.style.left = e.clientX + "px"; w.style.top = e.clientY + "px";
         (e.target.closest?.("dialog[open]") || document.body).appendChild(w);
         setTimeout(() => w.remove(), 600);
       }, true);
-      /* Inclinación suave de las tarjetas chicas hacia el mouse */
-      let tilted = null;
-      const flat = () => { if (tilted) { tilted.style.transform = ""; tilted = null; } };
-      document.addEventListener("pointermove", (e) => {
-        const c = e.target.closest?.(".kpi, .dtile, .summary, .wd, .mc");
-        if (c !== tilted) flat();
-        if (!c) return;
-        const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-        c.style.transform = `perspective(600px) rotateX(${-y * 7}deg) rotateY(${x * 9}deg) translateY(-3px)`;
-        tilted = c;
-      }, { passive: true });
     }
-    document.addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
-    document.documentElement.addEventListener("pointerleave", () => { mouse.x = mouse.y = -999; });
     /* Entreno hecho: festejo grande */
     document.addEventListener("click", (e) => {
       const b = e.target.closest('[data-act="done-today"]:not(.btn-done)'); if (!b) return;
@@ -3221,4 +3179,29 @@ document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key ==
       setTimeout(() => { qi = (qi + 1) % JUDO_QUOTES.length; q.innerHTML = `“${esc(JUDO_QUOTES[qi][0])}”<b>${esc(JUDO_QUOTES[qi][1])}</b>`; q.classList.remove("out"); }, 450);
     }, 12000);
   }
+}
+
+/* Foto de fondo: se elige en el botón de colores, queda guardada en este dispositivo */
+{
+  const FONDOS = [["ola", "Ola", "webp", 18], ["remolino", "Remolino", "png", 28], ["espuma", "Explosión", "png", 46], ["orilla", "Orilla", "webp", 40], ["brillo", "Brillo", "png", 48], ["aurora", "Aurora", "webp", 8], ["no", "Sin foto"]];
+  const KEY = "manuhq-bg", root = document.documentElement;
+  let bg; try { bg = localStorage.getItem(KEY); } catch (e) {}
+  const set = (k) => {
+    const f = FONDOS.find((x) => x[0] === k) || FONDOS[0];
+    bg = f[0];
+    if (f[2]) { root.dataset.bg = f[0]; root.style.setProperty("--foto", `url("fondos/${f[0]}.${f[2]}")`); root.style.setProperty("--velo", f[3] + "%"); }
+    else delete root.dataset.bg;
+    try { localStorage.setItem(KEY, f[0]); } catch (e) {}
+  };
+  const paint = () => {
+    if ($("#theme-pop .bg-grid")) return;
+    $("#theme-pop").insertAdjacentHTML("beforeend", `<p class="tp-t">Fondo</p><div class="bg-grid">${FONDOS.map(([k, n, ext]) => `<button type="button" class="bg-opt ${k === bg ? "on" : ""}" data-bg-set="${k}" aria-pressed="${k === bg}" title="${n}" aria-label="Fondo: ${n}" ${ext ? `style="background-image:url('fondos/${k}.${ext}')"` : ""}>${ext ? "" : "✕"}</button>`).join("")}</div>`);
+  };
+  set(bg || "ola");
+  new MutationObserver(paint).observe($("#theme-pop"), { childList: true });
+  paint();
+  $("#theme-pop").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bg-set]"); if (!b) return;
+    e.stopPropagation(); set(b.dataset.bgSet); $("#theme-pop .tp-t:last-of-type")?.remove(); $("#theme-pop .bg-grid").remove(); paint();
+  });
 }
