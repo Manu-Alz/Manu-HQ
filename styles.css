@@ -1478,6 +1478,14 @@ html[data-theme=claro] .np-t small { color: var(--text-2); }
    Vida
    ========================================================= */
 /* Fondo: dos luces suaves que se mueven. Cuando suena música toman su color */
+body::before, body::after { content: ""; position: fixed; z-index: -1; width: 70vmax; height: 70vmax; border-radius: 50%; pointer-events: none; opacity: .17; transition: background 1.2s, opacity 1.2s; }
+body::before { top: -38vmax; right: -22vmax; background: radial-gradient(closest-side, var(--accent), transparent); animation: aur1 19s ease-in-out infinite alternate; }
+body::after { bottom: -42vmax; left: -18vmax; background: radial-gradient(closest-side, #7b5cff, transparent); animation: aur2 23s ease-in-out infinite alternate; }
+@keyframes aur1 { to { transform: translate(-18vmax, 14vmax) scale(1.2); } }
+@keyframes aur2 { to { transform: translate(22vmax, -12vmax) scale(.85); } }
+body:has(#mini.on)::before { background: radial-gradient(closest-side, #1db954, transparent); opacity: .22; animation-duration: 7s; }
+body:has(#scmini.on)::after { background: radial-gradient(closest-side, #ff7a3c, transparent); opacity: .22; animation-duration: 7s; }
+html[data-theme=claro] body::before, html[data-theme=claro] body::after { opacity: .13; }
 
 /* Entrada de cada sección: las tarjetas suben en cadena y las barras se llenan */
 #view.enter :is(.card, .kpi, .dtile) { animation: rise .55s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
@@ -1514,7 +1522,7 @@ nav a.active svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(var(--
 @keyframes beat { 50% { transform: scale(1.06); } }
 .spark { position: fixed; z-index: 200; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; }
 
-@media (prefers-reduced-motion: reduce) { .page-head h1, .hero .btn-primary::after, .mini.on, .np .np-cov { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after, .page-head h1, .hero .btn-primary::after, .mini.on, .np .np-cov { animation: none !important; } }
 
 /* Cursor propio: flecha coral. En campos de texto queda el cursor de escribir */
 @media (pointer: fine) {
@@ -1528,6 +1536,9 @@ nav a.active svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(var(--
 @keyframes wave { to { transform: scale(4.5); opacity: 0; } }
 
 /* Más color y movimiento */
+body::before, body::after { opacity: .27; }
+html[data-theme=claro] body::before, html[data-theme=claro] body::after { opacity: .18; }
+body:has(#mini.on)::before, body:has(#scmini.on)::after { opacity: .36; }
 @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .hero { position: relative; }
 .hero::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--spin), transparent 0 55%, #8b5cf6 70%, #e879f9 82%, #fff 90%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: spin 6s linear infinite; }
@@ -1540,14 +1551,8 @@ body:has(#scmini.on) .topbar::after { animation-duration: 2.6s; }
 a[href="#inicio"]:not(nav a) > span { animation: hue 8s ease-in-out infinite; }
 @keyframes hue { 50% { filter: hue-rotate(70deg) brightness(1.2); } }
 .page-head h1 { animation-duration: 6s; }
+.wd, .mc { transition: transform .15s ease-out, border-color .2s; }
+.kpi, .dtile, .summary { transition: transform .15s ease-out, border-color .2s; }
 .quote-line { transition: opacity .45s, transform .45s; }
 .quote-line.out { opacity: 0; transform: translateY(8px); }
 @media (prefers-reduced-motion: reduce) { .hero::before, .topbar::after, a[href="#inicio"]:not(nav a) > span { animation: none !important; } }
-
-/* El mar detrás de todo: las tarjetas lo dejan asomar. Sin desenfoques, así el mouse responde al instante */
-.card, .kpi, .dtile, .wd, .mc { background-color: color-mix(in srgb, var(--card) 83%, transparent); }
-.card, .kpi, .dtile, .wd, .mc, .summary { transition: border-color .12s; }
-.topbar { backdrop-filter: none; background: color-mix(in srgb, var(--bg) 93%, transparent); }
-main { padding-bottom: 26vh; }
-.getout { text-shadow: 0 1px 12px var(--bg), 0 0 4px var(--bg); }
-.getout span, .getout em { color: var(--text); }

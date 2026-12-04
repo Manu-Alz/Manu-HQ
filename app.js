@@ -3153,84 +3153,37 @@ document.addEventListener("pointermove", (e) => {
 $("#enter-btn").addEventListener("click", fxEnter);
 document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !$("#splash").classList.contains("hidden")) fxEnter(); }, true);
 
-/* Más vida: el mar de fondo,
+/* Más vida: partículas de fondo que esquivan el mouse, estela del cursor,
    onda al hacer clic, inclinación de tarjetas y frases que van rotando */
 {
   const fine = matchMedia("(pointer: fine)").matches;
+  const mouse = { x: -999, y: -999 };
   if (!calm()) {
-    /* Fondo: el mar de noche, con luna, estrellas y un surfista que cruza. Con música el oleaje crece */
     const cv = document.createElement("canvas"); cv.id = "sky"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv);
     const cx = cv.getContext("2d");
-    let W = 0, H = 0, stars = [];
+    let W = 0, H = 0, dots = [];
     const size = () => {
-      const k = Math.min(1.5, devicePixelRatio || 1);
+      const k = Math.min(2, devicePixelRatio || 1);
       W = innerWidth; H = innerHeight; cv.width = W * k; cv.height = H * k; cx.setTransform(k, 0, 0, k, 0, 0);
-      stars = Array.from({ length: Math.min(90, Math.round(W / 16)) }, () => ({ x: Math.random() * W, y: Math.random() * H * 0.5, r: 0.4 + Math.random() * 1.1, p: Math.random() * 7 }));
+      const n = Math.min(90, Math.round((W * H) / 16000));
+      dots = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 0.35, vy: -0.08 - Math.random() * 0.3, r: 0.7 + Math.random() * 1.6, px: 0, py: 0 }));
     };
     size(); addEventListener("resize", size);
-    /* [altura, alto de ola, largo, velocidad, color arriba, color abajo, espuma] */
-    const NIGHT = [
-      [0.60, 16, 520, 0.22, "rgba(76,60,150,.34)", "rgba(20,24,60,.30)", 0.16],
-      [0.69, 24, 640, -0.30, "rgba(30,105,135,.46)", "rgba(10,36,66,.52)", 0.26],
-      [0.79, 34, 780, 0.42, "rgba(18,140,146,.58)", "rgba(6,42,64,.78)", 0.45],
-      [0.90, 28, 560, -0.58, "rgba(24,170,160,.62)", "rgba(4,30,48,.92)", 0.7],
-    ];
-    const DAY = [
-      [0.60, 16, 520, 0.22, "rgba(167,180,245,.35)", "rgba(200,215,250,.30)", 0.5],
-      [0.69, 24, 640, -0.30, "rgba(120,200,225,.45)", "rgba(165,215,238,.45)", 0.7],
-      [0.79, 34, 780, 0.42, "rgba(72,196,205,.50)", "rgba(130,208,225,.55)", 0.85],
-      [0.90, 28, 560, -0.58, "rgba(45,184,184,.55)", "rgba(100,196,210,.70)", 1],
-    ];
-    const phase = [0, 1.7, 3.9, 5.2];
-    let t = 0, last = performance.now(), swell = 1, ride = 0.05;
-    const waveY = (L, i, x) => {
-      const u = (x / L[2]) * Math.PI * 2 + phase[i];
-      const a = Math.pow((Math.sin(u) + 1) / 2, 2.1) * 1.8;          // cresta marcada, valle ancho
-      return H * L[0] - L[1] * swell * (a + 0.28 * Math.sin(u * 2.7 + t * 0.9 + i));
-    };
-    const surfer = (L, i, day) => {
-      const x = ride * (W + 240) - 120, y = waveY(L, i, x), ang = Math.atan2(waveY(L, i, x + 14) - waveY(L, i, x - 14), 28);
-      cx.save(); cx.translate(x, y - 2); cx.rotate(ang * 0.75); cx.lineCap = cx.lineJoin = "round";
-      for (let n = 1; n < 16; n++) { cx.fillStyle = `rgba(255,255,255,${0.5 * (1 - n / 16)})`; cx.beginPath(); cx.arc(-24 - n * 7, 3 + Math.sin(t * 9 + n) * 3 - n * 0.2, 2.8 * (1 - n / 18), 0, 7); cx.fill(); }
-      cx.fillStyle = "#e879f9"; cx.beginPath(); cx.ellipse(0, 3, 30, 4, -0.05, 0, 7); cx.fill();
-      const bob = Math.sin(t * 3) * 1.5;
-      cx.strokeStyle = day ? "#132036" : "#f4f1ff"; cx.lineWidth = 4;
-      cx.beginPath(); cx.moveTo(-13, 0); cx.lineTo(-8, -11); cx.lineTo(-1, -17 + bob); cx.lineTo(9, -10); cx.lineTo(13, 0);   // piernas
-      cx.moveTo(-1, -17 + bob); cx.lineTo(5, -31 + bob);                                                                      // torso
-      cx.moveTo(-14, -25 + bob); cx.lineTo(3, -28 + bob); cx.lineTo(21, -30 - bob); cx.stroke();                              // brazos
-      cx.fillStyle = cx.strokeStyle; cx.beginPath(); cx.arc(8, -38 + bob, 5, 0, 7); cx.fill();
-      cx.restore();
-    };
-    const draw = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const music = isPlaying || scPlaying;
-      swell += ((music ? 1.4 : 1) + (music ? 0.12 * Math.sin(t * 7) : 0) - swell) * 0.06;
-      t += dt * (music ? 1.7 : 1); ride = (ride + dt / (music ? 15 : 24)) % 1;
-      phase.forEach((_, i) => (phase[i] += dt * NIGHT[i][3] * (music ? 2 : 1)));
-      const day = document.documentElement.dataset.theme === "claro", layers = day ? DAY : NIGHT;
+    let col = "", frame = 0;
+    const draw = () => {
+      const sp = isPlaying, sc = scPlaying, beat = sp || sc ? 2.6 : 1;
+      if (frame++ % 40 === 0) col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4d7cff";
       cx.clearRect(0, 0, W, H);
-      const mx = W * 0.86, my = H * 0.17;
-      const g = cx.createRadialGradient(mx, my, 0, mx, my, Math.max(W, H) * 0.55);
-      g.addColorStop(0, day ? "rgba(232,121,249,.16)" : "rgba(167,139,250,.24)"); g.addColorStop(0.45, "rgba(139,92,246,.07)"); g.addColorStop(1, "rgba(139,92,246,0)");
-      cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-      if (!day) for (const s of stars) { cx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(t * 0.8 + s.p)); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill(); }
-      cx.globalAlpha = 1;
-      cx.fillStyle = day ? "rgba(255,255,255,.9)" : "rgba(244,236,255,.92)"; cx.beginPath(); cx.arc(mx, my, 26, 0, 7); cx.fill();
-      layers.forEach((L, i) => {
-        const top = H * L[0] - L[1] * 2.4 * swell, f = cx.createLinearGradient(0, top, 0, H);
-        f.addColorStop(0, L[4]); f.addColorStop(1, L[5]);
-        const crest = new Path2D();
-        for (let x = -8; x <= W + 8; x += 8) x < 0 ? crest.moveTo(x, waveY(L, i, x)) : crest.lineTo(x, waveY(L, i, x));
-        const body = new Path2D(crest); body.lineTo(W + 8, H); body.lineTo(-8, H); body.closePath();
-        cx.fillStyle = f; cx.fill(body);
-        cx.strokeStyle = `rgba(215,255,250,${L[6]})`; cx.lineWidth = 1 + i * 0.55; cx.stroke(crest);
-        cx.fillStyle = `rgba(225,255,252,${L[6] * 0.8})`;
-        for (let x = (t * 40 * (i + 1)) % 46; x < W; x += 46) {          // espuma que salta en las crestas
-          const y = waveY(L, i, x);
-          if (y < H * L[0] - L[1] * 1.35 * swell) { cx.beginPath(); cx.arc(x, y - 3 - 4 * Math.abs(Math.sin(t * 4 + x)), 1 + i * 0.4, 0, 7); cx.fill(); }
-        }
-        if (i === 2) surfer(L, i, day);
-      });
+      cx.fillStyle = cx.strokeStyle = sc ? "#ff7a3c" : sp ? "#1db954" : col;
+      for (const d of dots) {
+        const dx = d.x - mouse.x, dy = d.y - mouse.y, m = Math.hypot(dx, dy);
+        if (m < 110 && m > 0) { d.px += (dx / m) * 0.5; d.py += (dy / m) * 0.5; }
+        d.px *= 0.93; d.py *= 0.93;
+        d.x = (d.x + d.vx * beat + d.px + W) % W; d.y = (d.y + d.vy * beat + d.py + H) % H;
+        const pulse = sp || sc ? 1 + 0.6 * Math.abs(Math.sin(frame / 14 + d.r * 3)) : 1;
+        cx.globalAlpha = 0.55; cx.beginPath(); cx.arc(d.x, d.y, d.r * pulse, 0, 7); cx.fill();
+        if (m < 150) { cx.globalAlpha = 0.35 * (1 - m / 150); cx.beginPath(); cx.moveTo(d.x, d.y); cx.lineTo(mouse.x, mouse.y); cx.stroke(); }
+      }
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
@@ -3252,6 +3205,8 @@ document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key ==
         tilted = c;
       }, { passive: true });
     }
+    document.addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => { mouse.x = mouse.y = -999; });
     /* Entreno hecho: festejo grande */
     document.addEventListener("click", (e) => {
       const b = e.target.closest('[data-act="done-today"]:not(.btn-done)'); if (!b) return;
