@@ -129,7 +129,6 @@ input[type=range] { padding: 0; background: none; border: 0; }
 /* ---------- Movimiento: suave, sin brillos ---------- */
 .card, .kpi, .dtile, .wd, .mc, .summary { transition: border-color .15s; }
 @media (hover: hover) { :is(.card, .kpi, .dtile):hover { border-color: var(--line-2); } :is(.kpi, .dtile, .wd):hover { transform: translateY(-2px); } }
-.wave { border-color: var(--accent-text); }
 
 /* ---------- Entrada y contraseña ---------- */
 #splash, #gate { --bg: #040a0e; --card: #0b171d; --line: #182c35; --line-2: #2b4651; --text: #eef4f3; --text-2: #c7d7d8; --muted: #a9bfc4; --dim: #8aa2a8; --accent: #8fd0c6; --accent-2: #5398aa; --accent-rgb: 143,208,198; --accent-text: #abe0d8; color: var(--text); }
@@ -173,3 +172,15 @@ input[type=range] { padding: 0; background: none; border: 0; }
 .card > details.more:first-child > summary { padding-top: 0; }
 .sec-title p, .sec-title span, .sec-title small { font-family: var(--font); color: var(--text-2); }
 .sec-title + p { color: var(--text-2); text-shadow: 0 1px 10px var(--bg), 0 0 4px var(--bg); font-family: var(--font); }
+
+/* ---------- Clic: una piedra en el agua ---------- */
+.wave { position: fixed; z-index: 210; width: 0; height: 0; pointer-events: none; }
+.wave::before, .wave::after { content: ""; position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #d5ede8; opacity: 0; animation: ripple .7s cubic-bezier(.15,.6,.35,1) forwards; }
+.wave::after { border-color: #8fd0c6; animation-delay: .13s; }
+@keyframes ripple { 0% { transform: scale(.3); opacity: .95; } 100% { transform: scale(3.8); opacity: 0; border-width: .5px; } }
+.drop, .spark { position: fixed; z-index: 211; pointer-events: none; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
+.drop { width: 4px; height: 6px; background: #d5ede8; }
+.spark { width: 6px; height: 9px; }
+html[data-theme=claro] .wave::before { border-color: #1f6f74; }
+html[data-theme=claro] .wave::after { border-color: #4f9ca0; }
+html[data-theme=claro] .drop { background: #2f8a90; }

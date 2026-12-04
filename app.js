@@ -3126,7 +3126,7 @@ function fxEnter() {
 function burst(el) {
   if (calm()) return;
   const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const colors = ["var(--accent)", "#cfeeea", "#7fb8d6", "var(--green)", "#fff"];
+  const colors = ["#d5ede8", "#8fd0c6", "#8cc2dc", "#5398aa", "#ffffff"];
   for (let i = 0; i < 18; i++) {
     const p = document.createElement("i"); p.className = "spark";
     p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]}`;
@@ -3162,7 +3162,18 @@ document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key ==
       document.addEventListener("pointerdown", (e) => {
         const w = document.createElement("i"); w.className = "wave"; w.style.left = e.clientX + "px"; w.style.top = e.clientY + "px";
         (e.target.closest?.("dialog[open]") || document.body).appendChild(w);
-        setTimeout(() => w.remove(), 600);
+        for (let i = 0; i < 6; i++) {   // gotas que saltan y caen
+          const g = document.createElement("i"); g.className = "drop";
+          w.parentNode.appendChild(g);
+          g.style.left = e.clientX - 2 + "px"; g.style.top = e.clientY - 3 + "px";
+          const dx = (i - 2.5) * 7 + (Math.random() - 0.5) * 8, up = 16 + Math.random() * 18;
+          g.animate([
+            { transform: "translate(0,0) scale(1)", opacity: 1, easing: "cubic-bezier(.2,.7,.5,1)" },
+            { transform: `translate(${dx * 0.65}px, ${-up}px) scale(.9)`, opacity: 0.95, offset: 0.45, easing: "cubic-bezier(.5,0,.8,.5)" },
+            { transform: `translate(${dx}px, ${8 + Math.random() * 8}px) scale(.35)`, opacity: 0 },
+          ], { duration: 480 + Math.random() * 180 }).onfinish = () => g.remove();
+        }
+        setTimeout(() => w.remove(), 900);
       }, true);
     }
     /* Entreno hecho: festejo grande */
