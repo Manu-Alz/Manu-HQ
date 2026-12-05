@@ -745,6 +745,14 @@ function platoCard() {
 /* Pinterest no deja leer la imagen de un pin con solo el link (bloquea el pedido desde otras páginas),
    así que cada pin se muestra con su widget oficial. El script de Pinterest se carga recién en esta sección. */
 let pinTag = "";    // etiqueta elegida para filtrar
+let pinMode = "cat", catBoard = "", catMax = 60, catData = null;   // catálogo de pins guardados (pins.json, lo actualiza un workflow)
+function loadCat() {
+  if (catData !== null) return;
+  catData = 0;
+  fetch("pins.json?t=" + Date.now()).then((r) => { if (!r.ok) throw 0; return r.json(); })
+    .then((j) => { catData = j; }).catch(() => { catData = false; })
+    .finally(() => { if (route() === "pinterest" && pinMode === "cat") render(); });
+}
 const PIN_RE = /https?:\/\/(?:[\w-]+\.)?pinterest\.[a-z.]+\/[^\s"'<>]+/gi;
 const PIN_RESERVED = new Set(["pin", "search", "ideas", "today", "business", "settings", "explore", "topics", "videos", "about", "help", "login", "logout", "news_hub", "shop", "create", "feed", "notifications", "_"]);
 function pinParse(txt) {
@@ -1492,6 +1500,24 @@ const VIEWS = {
   },
 
   pinterest() {
+    const tabs = `<div class="filters" style="margin:0 0 16px"><button class="chip ${pinMode === "cat" ? "on" : ""}" type="button" data-act="pin-mode" data-m="cat">Catálogo</button><button class="chip ${pinMode === "links" ? "on" : ""}" type="button" data-act="pin-mode" data-m="links">Mis links</button></div>`;
+    if (pinMode === "cat") {
+      loadCat();
+      const pr = "https://www.pinterest.com/solinvitto/";
+      let body;
+      if (catData === null || catData === 0) body = `<div class="card"><p class="empty">Cargando tus pins…</p></div>`;
+      else if (!catData) body = `<div class="card"><p class="empty">Todavía no hay catálogo. Se genera solo una vez por día; mientras tanto usá “Mis links” o <a href="${pr}" target="_blank" rel="noopener">abrí tu Pinterest ↗</a>.</p></div>`;
+      else {
+        const all = catData.pins, list = all.filter((p) => !catBoard || p.b.includes(catBoard)), part = list.slice(0, catMax);
+        const cnt = (id) => all.filter((p) => p.b.includes(id)).length;
+        const chip = (id, label, n) => `<button class="chip ${catBoard === id ? "on" : ""}" type="button" data-act="cat-board" data-b="${esc(id)}">${esc(label)}<span class="muted small mono">${n}</span></button>`;
+        body = `<div class="filters" style="margin:0 0 16px">${chip("", "Todo", all.length)}${catData.boards.map((b) => chip(b.id, b.n, cnt(b.id))).join("")}</div>
+        <div class="cat-grid">${part.map((p) => `<a class="cat-pin" href="${esc(p.u)}" target="_blank" rel="noopener"${p.t ? ` title="${esc(p.t)}"` : ""}><img loading="lazy" decoding="async" alt="${esc(p.t || "Pin guardado")}" src="${esc(p.i.replace("{w}", "474"))}" /></a>`).join("")}</div>
+        ${list.length > part.length ? `<div style="text-align:center;margin:18px 0"><button class="btn" type="button" data-act="cat-more">Ver más · ${list.length - part.length} restantes</button></div>` : ""}
+        <p class="small muted" style="margin:14px 0 0">Pinterest solo deja ver los últimos ~25 pins de cada tablero desde acá, así que no está todo. Actualizado el ${esc(catData.at)} · <a href="${pr}" target="_blank" rel="noopener">Ver todo en Pinterest ↗</a></p>`;
+      }
+      return `${head("Pinterest", "Tus pins guardados. Tocá uno para abrirlo en Pinterest.")}${tabs}${body}`;
+    }
     const tags = [...new Set(S.pins.map((p) => p.tag).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
     if (pinTag && !tags.includes(pinTag)) pinTag = "";
     const shown = S.pins.filter((p) => !pinTag || p.tag === pinTag);
@@ -1506,7 +1532,7 @@ const VIEWS = {
     };
     const chip = (id, label, n) => `<button class="chip ${pinTag === id ? "on" : ""}" type="button" data-act="pin-tag" data-t="${esc(id)}">${esc(label)}<span class="muted small mono">${n}</span></button>`;
     return `
-    ${head("Pinterest", "Tus pins, tableros y perfil, todos juntos. Pegá el link y se ven acá.")}
+    ${head("Pinterest", "Tus pins, tableros y perfil, todos juntos. Pegá el link y se ven acá.")}${tabs}
     <div class="bento"><div class="card c-12">
       <form class="pin-form" data-form="pin" autocomplete="off">
         <textarea name="links" rows="2" placeholder="Pegá uno o varios links de Pinterest: un pin, un tablero o tu perfil…" required></textarea>
@@ -2222,6 +2248,9 @@ function act(el) {
     case "open-sync": $("#sync-btn").click(); return;
     case "del-pin": S.pins = drop(S.pins); break;
     case "pin-tag": pinTag = el.dataset.t; render(); return;
+    case "pin-mode": pinMode = el.dataset.m; render(); return;
+    case "cat-board": catBoard = el.dataset.b; catMax = 60; render(); return;
+    case "cat-more": catMax += 60; render(); return;
     case "read-today": S.readDays = S.readDays.includes(today()) ? S.readDays.filter((d) => d !== today()) : [...S.readDays, today()]; break;
     case "read-goal": S.readGoal = +el.value || 12; break;
     case "book-open": if (el.dataset.id) openPop("Libro", () => bookPopHTML(el.dataset.id), "wide"); return;

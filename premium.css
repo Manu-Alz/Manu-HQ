@@ -184,3 +184,10 @@ input[type=range] { padding: 0; background: none; border: 0; }
 html[data-theme=claro] .wave::before { border-color: #1f6f74; }
 html[data-theme=claro] .wave::after { border-color: #4f9ca0; }
 html[data-theme=claro] .drop { background: #2f8a90; }
+
+/* Pinterest: catálogo */
+.cat-grid { column-width: 190px; column-gap: 14px; }
+.cat-pin { display: block; break-inside: avoid; margin: 0 0 14px; border-radius: 18px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); transition: transform .25s ease; }
+.cat-pin img { display: block; width: 100%; height: auto; min-height: 90px; }
+.cat-pin:hover { transform: translateY(-3px); }
+@media (max-width: 560px) { .cat-grid { column-count: 2; column-width: auto; column-gap: 10px; } .cat-pin { margin-bottom: 10px; border-radius: 14px; } }
