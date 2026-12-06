@@ -195,3 +195,5 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 /* "Hoy toca": cuando el panel de al lado es más alto, el botón baja al pie en vez de dejar un hueco raro */
 .hero { display: flex; flex-direction: column; }
 .hero .hero-actions { margin-top: auto; padding-top: 22px; }
+.hero .hero-actions { margin-top: 0; }
+.main-col { align-content: start; }

@@ -1146,7 +1146,8 @@ const VIEWS = {
     return `
     ${head(`${hi}, Manu`, "Esto es lo que tenés hoy.", "", new Date().toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" }))}
     <div class="bento">
-      <div class="card hero c-8">
+      <div class="c-8 stack main-col">
+      <div class="card hero">
         <div class="card-head" style="margin-bottom:0"><span class="label-sm" style="color:var(--accent)">Hoy toca</span>${tag(d.tag)}</div>
         <h2>${sessionName(d)}</h2>
         <div class="meta">${d.sub ? `<span class="muted">${esc(d.sub)}</span>` : ""}<span class="sub mono small muted">${esc(blockLabel())}</span></div>
@@ -1156,6 +1157,8 @@ const VIEWS = {
           <a class="btn" href="#rutina">Ver detalle</a>
           <a class="btn btn-ghost" href="${PLAN73}" target="_blank" rel="noopener">Plan-73 ↗</a>
         </div>
+      </div>
+      ${gymCal({ mark: false, nav: false, go: true, head: false })}
       </div>
       <div class="c-4 side stack">
         <div class="card summary">
@@ -1167,7 +1170,6 @@ const VIEWS = {
         <p class="quote-line">“${esc(JUDO_QUOTES[quoteIdx][0])}”<b>${esc(JUDO_QUOTES[quoteIdx][1])}</b></p>
       </div>
     </div>
-    <div class="bento"><div class="c-12">${gymCal({ mark: false, nav: false, go: true, head: false })}</div></div>
     ${platoCard()}
     <div class="bento">
       ${tasksCard(null, "Tareas", "c-6")}
