@@ -2876,7 +2876,8 @@ function initMusic() {
         if (isPlaying) wantPlay = false;   // ya arrancó: no volver a forzar el play si después pausás
         if (isPlaying && !was) scPause();   // que no suenen Spotify y SoundCloud a la vez
         if (/^spotify:(track|episode):/.test(d.playingURI || "") && d.playingURI !== nowM.uri && d.playingURI !== nowM.track?.uri) spLookup(d.playingURI, true);
-        if (d.duration > 0 && /^spotify:track:/.test(d.playingURI || "")) spLogged(d.duration > 32000);   // sin sesión Spotify solo deja 30 s de preview
+        if (d.position > 33000) spLogged(true);   // el preview sin sesión corta a los 30 s: si pasó de ahí, es la canción completa
+        else if (d.duration > 0 && d.duration <= 32000) spLogged(false);
         $("#mini-prog").style.width = d.duration ? Math.min(100, (d.position / d.duration) * 100) + "%" : "0%";
         if (was !== isPlaying) { updateMini(); if (musicOpen()) renderMusic(); }
       });
