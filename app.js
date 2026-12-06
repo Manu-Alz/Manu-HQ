@@ -2367,6 +2367,35 @@ function act(el) {
   commit();
   if (snap) toast(a.startsWith("clear") ? "Lista vaciada" : "Borrado", () => { S = snap; commit(); });
 }
+// Reordenar la música (Spotify y SoundCloud) arrastrando desde el ⠿
+{
+  let drag = null;
+  const rowOf = (t) => t.closest?.(".mm-row[data-mk]");
+  const arr = (k) => (k[0] === "m" ? S.music : S.sc);
+  document.addEventListener("mousedown", (e) => { if (e.target.closest?.(".mm-grip")) { const r = rowOf(e.target); if (r) r.draggable = true; } });
+  document.addEventListener("mouseup", () => document.querySelectorAll(".mm-row[draggable=true]").forEach((r) => (r.draggable = false)));
+  document.addEventListener("dragstart", (e) => { const r = rowOf(e.target); if (!r) return; drag = r.dataset.mk; r.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag); });
+  document.addEventListener("dragover", (e) => {
+    const r = rowOf(e.target); if (!drag || !r || r.dataset.mk[0] !== drag[0]) return;
+    e.preventDefault();
+    document.querySelectorAll(".mm-row.drop-before,.mm-row.drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
+    if (r.dataset.mk === drag) return;
+    const b = r.getBoundingClientRect();
+    r.classList.add(e.clientY > b.top + b.height / 2 ? "drop-after" : "drop-before");
+  });
+  document.addEventListener("drop", (e) => {
+    const r = rowOf(e.target); if (!drag || !r || r.dataset.mk === drag || r.dataset.mk[0] !== drag[0]) return;
+    e.preventDefault();
+    const b = r.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2, a = arr(drag), id = (k) => k.slice(2);
+    const from = a.findIndex((x) => x.id === id(drag)); if (from < 0) return;
+    const [m] = a.splice(from, 1);
+    let to = a.findIndex((x) => x.id === id(r.dataset.mk)); if (after) to++;
+    a.splice(to, 0, m);
+    const isM = drag[0] === "m"; drag = null; save(); isM ? renderMusic() : renderSc();
+  });
+  document.addEventListener("dragend", () => { drag = null; document.querySelectorAll(".mm-row.dragging,.mm-row.drop-before,.mm-row.drop-after").forEach((x) => x.classList.remove("dragging", "drop-before", "drop-after")); document.querySelectorAll(".mm-row[draggable=true]").forEach((r) => (r.draggable = false)); });
+}
+
 // Reordenar proyectos arrastrando desde el ⠿
 {
   let dragId = null;
@@ -2776,7 +2805,7 @@ function renderMusic() {
   $("#mm-folders").innerHTML = folders.map((f) => `<option value="${esc(f)}"></option>`).join("");
   const terms = plain(mq.q).split(/\s+/).filter(Boolean);
   const list = S.music.filter((x) => (!mq.folder || (mq.folder === "@sin" ? !x.folder : x.folder === mq.folder)) && terms.every((t) => plain(`${x.name} ${x.folder} ${KIND_ES[x.kind]}`).includes(t)));
-  const row = (x) => `<li class="mm-row ${x.uri === nowM.uri ? "on" : ""}">
+  const row = (x) => `<li class="mm-row ${x.uri === nowM.uri ? "on" : ""}" data-mk="m:${x.id}"><span class="mm-grip" title="Arrastrá para reordenar" aria-hidden="true">⠿</span>
     <button class="mm-main" type="button" data-m="play" data-id="${x.id}">
       <span class="mm-cov" ${x.img ? `style="background-image:url('${esc(x.img)}')"` : ""}></span>
       <span class="mm-t"><b>${esc(x.name || "Cargando…")}</b><small>${KIND_ES[x.kind]}${x.folder ? ` · ${esc(x.folder)}` : ""}</small></span>
@@ -3014,7 +3043,7 @@ function renderSc() {
   const q = scq.q.trim(), urls = scLinks(q), isUrl = urls.length > 0;
   const terms = plain(q).split(/\s+/).filter(Boolean);
   const list = isUrl ? [] : S.sc.filter((x) => terms.every((t) => plain(`${x.name} ${scShort(x.url)}`).includes(t)));
-  const row = (x) => `<li class="mm-row ${x.url === scNow?.url ? "on" : ""}">
+  const row = (x) => `<li class="mm-row ${x.url === scNow?.url ? "on" : ""}" data-mk="s:${x.id}"><span class="mm-grip" title="Arrastrá para reordenar" aria-hidden="true">⠿</span>
     <button class="mm-main" type="button" data-s="play" data-id="${x.id}">
       <span class="mm-cov" ${x.img ? `style="background-image:url('${esc(x.img)}')"` : ""}></span>
       <span class="mm-t"><b>${esc(x.name || "Cargando…")}</b><small>${esc(scShort(x.url))}</small></span>

@@ -198,3 +198,11 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .hero .hero-actions { margin-top: 0; }
 .main-col { align-content: start; }
 .btn.sp-ok { color: #6ee7a8; border-color: rgba(110,231,168,.45); background: rgba(110,231,168,.1); }
+
+/* Música: reordenar arrastrando */
+.mm-grip { flex: none; width: 18px; text-align: center; color: var(--dim); opacity: 0; cursor: grab; font-size: 14px; user-select: none; }
+.mm-row:hover .mm-grip { opacity: .8; }
+.mm-row.dragging { opacity: .4; }
+.mm-row.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.mm-row.drop-after { box-shadow: 0 2px 0 var(--accent); }
+@media (hover: none) { .mm-grip { display: none; } }
