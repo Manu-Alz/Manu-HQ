@@ -197,3 +197,4 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .hero .hero-actions { margin-top: auto; padding-top: 22px; }
 .hero .hero-actions { margin-top: 0; }
 .main-col { align-content: start; }
+.btn.sp-ok { color: #6ee7a8; border-color: rgba(110,231,168,.45); background: rgba(110,231,168,.1); }

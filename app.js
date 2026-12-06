@@ -2855,7 +2855,15 @@ musicEl.addEventListener("click", (e) => {
   }
 });
 
+function spLogged(on) {
+  const a = $("#sp-login"); if (!a) return;
+  try { if (on === undefined) on = localStorage.getItem("manuhq-splogin") === "1"; else localStorage.setItem("manuhq-splogin", on ? "1" : "0"); } catch (e) {}
+  a.classList.toggle("sp-ok", !!on);
+  a.textContent = on ? "✓ Sesión iniciada" : "Iniciar sesión ↗";
+  a.title = on ? "Spotify reconoce tu sesión: lo que escuchás acá suma a tu historial y Wrapped" : "Iniciá sesión en Spotify en otra pestaña y recargá. Se marca en verde cuando el reproductor suena completo";
+}
 function initMusic() {
+
   window.onSpotifyIframeApiReady = (IFrameAPI) => {
     const first = nowM.uri;
     IFrameAPI.createController($("#pl-embed"), { uri: first, width: "100%", height: 152, theme: "dark" }, (ctrl) => {
@@ -2868,12 +2876,14 @@ function initMusic() {
         if (isPlaying) wantPlay = false;   // ya arrancó: no volver a forzar el play si después pausás
         if (isPlaying && !was) scPause();   // que no suenen Spotify y SoundCloud a la vez
         if (/^spotify:(track|episode):/.test(d.playingURI || "") && d.playingURI !== nowM.uri && d.playingURI !== nowM.track?.uri) spLookup(d.playingURI, true);
+        if (d.duration > 0 && /^spotify:track:/.test(d.playingURI || "")) spLogged(d.duration > 32000);   // sin sesión Spotify solo deja 30 s de preview
         $("#mini-prog").style.width = d.duration ? Math.min(100, (d.position / d.duration) * 100) + "%" : "0%";
         if (was !== isPlaying) { updateMini(); if (musicOpen()) renderMusic(); }
       });
     });
   };
   const s = document.createElement("script"); s.src = "https://open.spotify.com/embed/iframe-api/v1"; s.async = true; document.head.appendChild(s);
+  spLogged();
   musicReady = true; updateMini(); renderMusic();
 }
 
