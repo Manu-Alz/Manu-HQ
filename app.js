@@ -113,6 +113,8 @@ const DEFAULT_STATE = {
   study: [],
   waza: {},
   spots: [{ id: uid(), text: "La Paloma", done: false }, { id: uid(), text: "Punta del Diablo", done: false }, { id: uid(), text: "Playa Brava", done: false }],
+  water: {},                 // agua tomada por día, en ml: { "2026-12-07": 1500 }
+  waterGoal: 0,              // meta diaria en litros (0 = la de Plan-73, o 3)
   habits: {},                // { "2026-11-17": ["agua", "sueno"] }: lo que cumplí cada día
   notes: {},
   langs: [],
@@ -149,7 +151,7 @@ function fixLang(l) {
 function normalize(data) {
   const s = { ...structuredClone(DEFAULT_STATE), ...data };
   s.logs = { ...DEFAULT_STATE.logs, ...s.logs };
-  for (const k of ["waza", "notes", "habits"]) s[k] = s[k] || {};
+  for (const k of ["waza", "notes", "habits", "water"]) s[k] = s[k] || {};
   for (const k of ["tasks", "weights", "projects", "content", "ideas", "study", "spots", "langs", "buy", "watch", "music", "sc", "journal", "pins", "media", "books", "readDays", "solin", "repoHide", "channels"]) s[k] = Array.isArray(s[k]) ? s[k] : [];
   // Las notas libres viejas de Uruguay pasan a la lista de notas (una sola vez)
   if (s.uyNotes) { (s.notes.uruguay = s.notes.uruguay || []).unshift({ id: uid(), text: s.uyNotes, date: today() }); }
@@ -674,6 +676,34 @@ function habitList() {
   const base = list.length ? list : ["Calorías", "Proteína", "Creatina", "Agua", "Sueño"].map((name) => ({ key: slug(name), name, goal: "" }));
   return [{ key: "entreno", name: "Entrené", goal: "", gym: true }, ...base];
 }
+/* ---------- Agua ---------- */
+function waterGoal() {
+  if (S.waterGoal > 0) return S.waterGoal;
+  const g = habitList().find((h) => h.key.includes("agua"))?.goal || "", n = parseFloat((g.match(/d+([.,]d+)?/) || [""])[0].replace(",", "."));
+  return n > 0 && n <= 10 ? n : 3;
+}
+const liters = (ml) => (ml / 1000).toLocaleString("es-UY", { maximumFractionDigits: 2 });
+function addWater(ml) {
+  const d = today(), goal = waterGoal() * 1000, before = S.water[d] || 0, now = Math.max(0, Math.min(15000, before + ml));
+  S.water[d] = now;
+  const key = habitList().find((h) => h.key.includes("agua"))?.key;   // al llegar a la meta se marca solo el hábito
+  if (key) {
+    const done = new Set(S.habits[d] || []);
+    if (now >= goal && before < goal) done.add(key); else if (now < goal && before >= goal) done.delete(key);
+    S.habits[d] = [...done];
+  }
+}
+function waterCard(cls = "") {
+  const goal = waterGoal(), ml = S.water[today()] || 0, pct = Math.min(100, (ml / (goal * 1000)) * 100);
+  const week = weekDates().map((d) => { const v = S.water[d] || 0; return `<div class="wday ${d === today() ? "now" : ""}" title="${esc(fmtDate(d))}: ${liters(v)} L"><span><i style="height:${Math.min(100, (v / (goal * 1000)) * 100)}%"></i></span><small>${"DLMMJVS"[new Date(d + "T12:00").getDay()]}</small></div>`; }).join("");
+  const add = (n, label) => `<button class="btn btn-sm" type="button" data-act="water" data-ml="${n}">${label}</button>`;
+  return `<div class="card water ${cls}">
+    <div class="card-head"><h2>Agua</h2><button class="linkish small muted" type="button" data-act="water-goal" title="Cambiar la meta">meta ${liters(goal * 1000)} L ✎</button></div>
+    <div class="water-top"><div class="water-n"><b>${liters(ml)}</b><span>L hoy${ml >= goal * 1000 ? " · ¡meta!" : ` · faltan ${liters(goal * 1000 - ml)}`}</span></div><div class="water-week">${week}</div></div>
+    <div class="progress"><div style="width:${pct}%"></div></div>
+    <div class="water-btns">${add(250, "+ Vaso 250")}${add(500, "+ 500 ml")}${add(1000, "+ 1 L")}<button class="btn btn-sm btn-ghost" type="button" data-act="water" data-ml="-250" ${ml ? "" : "disabled"}>− 250</button></div>
+  </div>`;
+}
 function streakOf(days) {
   const set = new Set(days); let n = 0; const d = new Date();
   if (!set.has(today())) d.setDate(d.getDate() - 1);   // la racha sigue si hoy todavía no practicaste
@@ -1146,7 +1176,7 @@ const VIEWS = {
     return `
     ${head(`${hi}, Manu`, "Esto es lo que tenés hoy.", "", new Date().toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" }))}
     <div class="bento">
-      <div class="c-8 stack main-col">
+      <div class="c-8 stack home-col">
       <div class="card hero">
         <div class="card-head" style="margin-bottom:0"><span class="label-sm" style="color:var(--accent)">Hoy toca</span>${tag(d.tag)}</div>
         <h2>${sessionName(d)}</h2>
@@ -1159,6 +1189,7 @@ const VIEWS = {
         </div>
       </div>
       ${gymCal({ mark: false, nav: false, go: true, head: false })}
+      ${waterCard()}
       </div>
       <div class="c-4 side stack">
         <div class="card summary">
@@ -1366,6 +1397,7 @@ const VIEWS = {
     const totalRow = D?.rows.find(isTotal);
     return `
     ${head("Comida", "Qué comer hoy, con la receta de cada cosa. Todo sale de Plan-73.", warnBadge())}
+    <div class="bento" style="margin-bottom:16px">${waterCard("c-12")}</div>
     ${!D ? `<div class="card"><p class="empty">${PLAN ? "Plan-73 no tiene días de comida armados." : "Cargando Plan-73…"}</p></div>` : `
     ${cookToday ? `<div class="card cook-today" style="margin-bottom:16px"><div class="card-head"><span class="label-sm">Hoy se cocina · ${DAY_NAMES[dow]}</span></div><div class="plan-html" style="margin:0">${cookToday.html}</div></div>` : ""}
     <div class="filters" style="margin-bottom:16px" role="group" aria-label="Elegir el día de comida">${days.map((x, i) => `<button class="chip ${i === sel ? "on" : ""}" type="button" data-act="food-day" data-i="${i}">${esc(x.title)}${i === ti ? `<span class="dot" style="background:var(--accent)" title="Es el de hoy"></span>` : ""}</button>`).join("")}</div>
@@ -2249,6 +2281,13 @@ function act(el) {
     case "media-del": if (!confirm("¿Borrar esta foto? También se borra de la nube y de tus otros dispositivos.")) return; mediaRemove(id); $("#pop").close(); break;
     case "open-sync": $("#sync-btn").click(); return;
     case "del-pin": S.pins = drop(S.pins); break;
+    case "water": addWater(+el.dataset.ml); commit(); return;
+    case "water-goal": {
+      const v = prompt("¿Cuántos litros de agua por día? (vacío = lo que dice Plan-73)", String(waterGoal()));
+      if (v === null) return;
+      const n = parseFloat(v.replace(",", "."));
+      S.waterGoal = n > 0 && n <= 10 ? n : 0; commit(); return;
+    }
     case "pin-tag": pinTag = el.dataset.t; render(); return;
     case "pin-mode": pinMode = el.dataset.m; render(); return;
     case "cat-board": catBoard = el.dataset.b; catMax = 60; render(); return;

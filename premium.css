@@ -196,7 +196,7 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .hero { display: flex; flex-direction: column; }
 .hero .hero-actions { margin-top: auto; padding-top: 22px; }
 .hero .hero-actions { margin-top: 0; }
-.main-col { align-content: start; }
+.home-col { align-content: start; }
 .btn.sp-ok { color: #6ee7a8; border-color: rgba(110,231,168,.45); background: rgba(110,231,168,.1); }
 
 /* Música: reordenar arrastrando */
@@ -206,3 +206,18 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .mm-row.drop-before { box-shadow: 0 -2px 0 var(--accent); }
 .mm-row.drop-after { box-shadow: 0 2px 0 var(--accent); }
 @media (hover: none) { .mm-grip { display: none; } }
+
+/* Agua */
+.water-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.water-n b { font: 400 44px/1 var(--serif); display: inline-block; margin-right: 8px; }
+.water-n span { color: var(--dim); font-size: 13px; }
+.water-week { display: flex; gap: 8px; }
+.wday { display: grid; justify-items: center; gap: 4px; }
+.wday span { width: 12px; height: 42px; border-radius: 99px; background: var(--card-3); display: flex; align-items: flex-end; overflow: hidden; }
+.wday i { display: block; width: 100%; background: var(--accent); border-radius: 99px; }
+.wday small { font-size: 10px; color: var(--dim); }
+.wday.now small { color: var(--accent); font-weight: 700; }
+.water-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.water .linkish { background: none; border: 0; padding: 0; }
+.home-col { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.home-col > * { min-width: 0; }
