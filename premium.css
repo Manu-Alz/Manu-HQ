@@ -221,3 +221,7 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .water .linkish { background: none; border: 0; padding: 0; }
 .home-col { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .home-col > * { min-width: 0; }
+.water-bar { position: relative; }
+.water-bar > i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); opacity: .65; border-radius: 2px; }
+.wday i { opacity: .45; }
+.wday.ok i { opacity: 1; }

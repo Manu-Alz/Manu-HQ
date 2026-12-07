@@ -114,7 +114,6 @@ const DEFAULT_STATE = {
   waza: {},
   spots: [{ id: uid(), text: "La Paloma", done: false }, { id: uid(), text: "Punta del Diablo", done: false }, { id: uid(), text: "Playa Brava", done: false }],
   water: {},                 // agua tomada por día, en ml: { "2026-12-07": 1500 }
-  waterGoal: 0,              // meta diaria en litros (0 = la de Plan-73, o 3)
   habits: {},                // { "2026-11-17": ["agua", "sueno"] }: lo que cumplí cada día
   notes: {},
   langs: [],
@@ -677,14 +676,12 @@ function habitList() {
   return [{ key: "entreno", name: "Entrené", goal: "", gym: true }, ...base];
 }
 /* ---------- Agua ---------- */
-function waterGoal() {
-  if (S.waterGoal > 0) return S.waterGoal;
-  const g = habitList().find((h) => h.key.includes("agua"))?.goal || "", n = parseFloat((g.match(/d+([.,]d+)?/) || [""])[0].replace(",", "."));
-  return n > 0 && n <= 10 ? n : 3;
-}
+const WATER_TOP = 4000;   // ideal: 4 L o más
+const waterTraining = (date) => { const d = ROUTINE[new Date(date + "T12:00").getDay()]; return !!d && !isOff(d); };
+const waterMin = (date) => (waterTraining(date) ? 3500 : 3000);   // mínimo: 3,5 L si entreno, 3 L los días tranquilos
 const liters = (ml) => (ml / 1000).toLocaleString("es-UY", { maximumFractionDigits: 2 });
 function addWater(ml) {
-  const d = today(), goal = waterGoal() * 1000, before = S.water[d] || 0, now = Math.max(0, Math.min(15000, before + ml));
+  const d = today(), goal = waterMin(d), before = S.water[d] || 0, now = Math.max(0, Math.min(15000, before + ml));
   S.water[d] = now;
   const key = habitList().find((h) => h.key.includes("agua"))?.key;   // al llegar a la meta se marca solo el hábito
   if (key) {
@@ -694,13 +691,14 @@ function addWater(ml) {
   }
 }
 function waterCard(cls = "") {
-  const goal = waterGoal(), ml = S.water[today()] || 0, pct = Math.min(100, (ml / (goal * 1000)) * 100);
-  const week = weekDates().map((d) => { const v = S.water[d] || 0; return `<div class="wday ${d === today() ? "now" : ""}" title="${esc(fmtDate(d))}: ${liters(v)} L"><span><i style="height:${Math.min(100, (v / (goal * 1000)) * 100)}%"></i></span><small>${"DLMMJVS"[new Date(d + "T12:00").getDay()]}</small></div>`; }).join("");
+  const t = today(), min = waterMin(t), ml = S.water[t] || 0, pct = Math.min(100, (ml / WATER_TOP) * 100);
+  const msg = ml >= WATER_TOP ? "¡4 L, excelente!" : ml >= min ? `mínimo cumplido · ${liters(WATER_TOP - ml)} para los 4` : `faltan ${liters(min - ml)} para el mínimo`;
+  const week = weekDates().map((d) => { const v = S.water[d] || 0; return `<div class="wday ${d === t ? "now" : ""} ${v >= waterMin(d) ? "ok" : ""}" title="${esc(fmtDate(d))}: ${liters(v)} L"><span><i style="height:${Math.min(100, (v / WATER_TOP) * 100)}%"></i></span><small>${"DLMMJVS"[new Date(d + "T12:00").getDay()]}</small></div>`; }).join("");
   const add = (n, label) => `<button class="btn btn-sm" type="button" data-act="water" data-ml="${n}">${label}</button>`;
   return `<div class="card water ${cls}">
-    <div class="card-head"><h2>Agua</h2><button class="linkish small muted" type="button" data-act="water-goal" title="Cambiar la meta">meta ${liters(goal * 1000)} L ✎</button></div>
-    <div class="water-top"><div class="water-n"><b>${liters(ml)}</b><span>L hoy${ml >= goal * 1000 ? " · ¡meta!" : ` · faltan ${liters(goal * 1000 - ml)}`}</span></div><div class="water-week">${week}</div></div>
-    <div class="progress"><div style="width:${pct}%"></div></div>
+    <div class="card-head"><h2>Agua</h2><span class="small muted">${waterTraining(t) ? "Día de entreno" : "Día tranquilo"} · mín. ${liters(min)} · ideal 4+</span></div>
+    <div class="water-top"><div class="water-n"><b>${liters(ml)}</b><span>L hoy · ${msg}</span></div><div class="water-week">${week}</div></div>
+    <div class="water-bar"><div class="progress"><div style="width:${pct}%"></div></div><i style="left:${(min / WATER_TOP) * 100}%" title="Mínimo de hoy"></i></div>
     <div class="water-btns">${add(250, "+ Vaso 250")}${add(500, "+ 500 ml")}${add(1000, "+ 1 L")}<button class="btn btn-sm btn-ghost" type="button" data-act="water" data-ml="-250" ${ml ? "" : "disabled"}>− 250</button></div>
   </div>`;
 }
@@ -2282,12 +2280,6 @@ function act(el) {
     case "open-sync": $("#sync-btn").click(); return;
     case "del-pin": S.pins = drop(S.pins); break;
     case "water": addWater(+el.dataset.ml); commit(); return;
-    case "water-goal": {
-      const v = prompt("¿Cuántos litros de agua por día? (vacío = lo que dice Plan-73)", String(waterGoal()));
-      if (v === null) return;
-      const n = parseFloat(v.replace(",", "."));
-      S.waterGoal = n > 0 && n <= 10 ? n : 0; commit(); return;
-    }
     case "pin-tag": pinTag = el.dataset.t; render(); return;
     case "pin-mode": pinMode = el.dataset.m; render(); return;
     case "cat-board": catBoard = el.dataset.b; catMax = 60; render(); return;
