@@ -1,5 +1,5 @@
 /* =========================================================
-   MANU HQ — hub personal
+   SOL — hub personal
    Los datos se guardan en este navegador (localStorage), así
    que sobreviven a recargas. Exportar/Importar para pasarlos
    a otro dispositivo.
@@ -2076,7 +2076,7 @@ function render() {
   enhanceView();
   if (fresh) setTimeout(fxEnter);
   $("#top-sync").innerHTML = syncBadge();
-  document.title = route() === "inicio" ? "Manu HQ" : `${routeLabel(route())} · Manu HQ`;
+  document.title = route() === "inicio" ? "Sol" : `${routeLabel(route())} · Sol`;
   refreshPop();
   if (route() === "pinterest") buildPins();
   if (route() === "media") hydrateMedia($("#view"));

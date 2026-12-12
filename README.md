@@ -1,4 +1,4 @@
-# Manu HQ
+# Sol
 
 Mi hub personal: rutina y comida de Plan-73, judo, cambio físico, calendario, hábitos, surf, estudio, idiomas, proyectos, contenido e ideas. Con mi música de Spotify en un botón arriba.
 
