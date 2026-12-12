@@ -225,3 +225,33 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .water-bar > i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); opacity: .65; border-radius: 2px; }
 .wday i { opacity: .45; }
 .wday.ok i { opacity: 1; }
+
+/* ---------- Refinado: pestañas y semana dentro de un panel ---------- */
+/* Pestañas de sección (bloques del plan, Pinterest): un solo control, no botones sueltos sobre la foto */
+#view > .filters { width: fit-content; max-width: 100%; gap: 4px; padding: 5px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+#view > .filters .chip { border-color: transparent; background: transparent; box-shadow: none; }
+#view > .filters .chip:hover { background: var(--card-2); }
+#view > .filters .chip.on { background: var(--btn); }
+.chip .mono { font-family: var(--font); font-weight: 400; opacity: .75; }
+
+/* La semana vive en su propio panel */
+.bento > div > .gcal, .stack > .gcal { padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
+.gcal-head { gap: 14px; margin-bottom: 16px; }
+.gcal-t b { font: 450 20px/1.2 var(--serif); letter-spacing: -.005em; }
+.gcal-t span { font-size: 12.5px; }
+.gcal-head .hnav { width: 36px; height: 36px; border-radius: 50%; background: transparent; border-color: var(--line-2); }
+.gcal-head .hnav[data-dir="-1"] { order: 2; }
+.gcal-head .hnav[data-dir="1"] { order: 3; }
+.gcal-head .gcal-t { order: 1; }
+.gcal-head .btn { order: 2; }
+.gcal .wd { background-color: var(--card-2); border-color: transparent; border-radius: 16px; box-shadow: none; }
+.gcal .wd:hover { border-color: var(--line-2); }
+.gcal .wd.done { border-color: var(--kc-soft); }
+.gcal .wd.today { border-color: var(--accent); }
+.gcal .wd.sel { background-color: var(--card-3); border-color: var(--accent); box-shadow: none; }
+.wd .dn { font-family: var(--font); font-weight: 600; letter-spacing: .12em; font-size: 10.5px; }
+.wd .lt { font: 400 27px/1.1 var(--serif); font-stretch: normal; }
+.wd .dt { font-size: 12px; }
+.gcal-help { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .bento > div > .gcal, .stack > .gcal { padding: 14px; } .gcal-help { display: none; } }
+.home-col > .gcal { padding: 12px; }
