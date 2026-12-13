@@ -113,6 +113,7 @@ const DEFAULT_STATE = {
   study: [],
   waza: {},
   spots: [{ id: uid(), text: "La Paloma", done: false }, { id: uid(), text: "Punta del Diablo", done: false }, { id: uid(), text: "Playa Brava", done: false }],
+  lifts: [],                 // sobrecarga progresiva: { id, ex, date, kg, reps: [8, 8, 7] }
   water: {},                 // agua tomada por día, en ml: { "2026-12-07": 1500 }
   habits: {},                // { "2026-11-17": ["agua", "sueno"] }: lo que cumplí cada día
   notes: {},
@@ -151,7 +152,7 @@ function normalize(data) {
   const s = { ...structuredClone(DEFAULT_STATE), ...data };
   s.logs = { ...DEFAULT_STATE.logs, ...s.logs };
   for (const k of ["waza", "notes", "habits", "water"]) s[k] = s[k] || {};
-  for (const k of ["tasks", "weights", "projects", "content", "ideas", "study", "spots", "langs", "buy", "watch", "music", "sc", "journal", "pins", "media", "books", "readDays", "solin", "repoHide", "channels"]) s[k] = Array.isArray(s[k]) ? s[k] : [];
+  for (const k of ["tasks", "weights", "projects", "content", "ideas", "study", "spots", "langs", "buy", "watch", "music", "sc", "journal", "pins", "media", "books", "readDays", "solin", "repoHide", "channels", "lifts"]) s[k] = Array.isArray(s[k]) ? s[k] : [];
   // Las notas libres viejas de Uruguay pasan a la lista de notas (una sola vez)
   if (s.uyNotes) { (s.notes.uruguay = s.notes.uruguay || []).unshift({ id: uid(), text: s.uyNotes, date: today() }); }
   // "Estilo de vida" se reemplazó por Hábitos: sus lugares y notas pasan a Ideas, una sola vez.
@@ -674,6 +675,56 @@ function habitList() {
   const list = rows.map((r) => { const name = (r[0] || []).join(" ").trim(); return { key: slug(name), name, goal: (r[1] || []).join(" ").trim() }; }).filter((h) => h.key);
   const base = list.length ? list : ["Calorías", "Proteína", "Creatina", "Agua", "Sueño"].map((name) => ({ key: slug(name), name, goal: "" }));
   return [{ key: "entreno", name: "Entrené", goal: "", gym: true }, ...base];
+}
+/* ---------- Sobrecarga progresiva ----------
+   Regla del plan: cuando llegás al tope del rango en todas las series, subís el peso; si no, sumás repeticiones. */
+let projEdit = null;
+const LIFT_STEP = 2.5;
+function parseRx(rx) {
+  const m = String(rx || "").match(/(\d+)\s*[×x]\s*(\d+)?(?:\s*[–-]\s*(\d+))?/);
+  if (!m) return { sets: 3, lo: 0, hi: 0, unit: "reps" };
+  const unit = /\d\s*s\b/.test(rx) ? "seg" : /\d\s*m\b/.test(rx) ? "m" : "reps";
+  return { sets: Math.min(8, +m[1] || 3), lo: +m[2] || 0, hi: +(m[3] || m[2]) || 0, unit };
+}
+const liftsOf = (ex) => S.lifts.filter((x) => x.ex === ex).sort((a, b) => a.date.localeCompare(b.date));
+const kgTxt = (kg) => (kg ? `${kg.toLocaleString("es-UY")} kg` : "peso corporal");
+function liftNext(last, rx) {
+  const t = parseRx(rx);
+  if (!last) return { up: false, kg: "", text: "Anotá lo que hiciste hoy y la próxima te digo si subir." };
+  const up = t.hi > 0 && last.reps.length >= t.sets && last.reps.every((r) => r >= t.hi);
+  if (up && last.kg) return { up, kg: last.kg + LIFT_STEP, text: `Llegaste a ${t.hi} en todas: subí a ${kgTxt(last.kg + LIFT_STEP)}.` };
+  if (up) return { up, kg: 0, text: `Llegaste a ${t.hi} en todas: sumá lastre o hacelo más difícil.` };
+  return { up, kg: last.kg, text: `Mantené ${kgTxt(last.kg)} y sumá ${t.unit}${t.hi ? ` hasta ${t.hi} en todas` : ""}.` };
+}
+function liftBtn(i) {
+  const ex = slug(i.n), last = liftsOf(ex).pop(), up = liftNext(last, i.rx).up;
+  return `<button class="lift-btn ${last ? "has" : ""} ${up ? "up" : ""}" type="button" data-act="lift" data-n="${esc(i.n)}" data-rx="${esc(i.rx || "")}" title="Anotar peso y repeticiones">${last ? `${last.kg ? kgTxt(last.kg) + " · " : ""}${last.reps.join("/")}${up ? " ↑" : ""}` : "+ Anotar"}</button>`;
+}
+function liftHTML(name, rx, date) {
+  const ex = slug(name), t = parseRx(rx), hist = liftsOf(ex), same = hist.find((x) => x.date === date), last = hist.filter((x) => x.date < date).pop();
+  const next = liftNext(last || same, rx), top = Math.max(1, ...hist.map((x) => x.kg || Math.max(...x.reps)));
+  const useKg = hist.some((x) => x.kg);
+  return `<p class="lift-tip ${next.up ? "up" : ""}">${esc(next.text)}</p>
+  <form class="lift-form" data-form="lift" data-ex="${ex}">
+    <label><span>Peso (kg)</span><input name="kg" type="number" step="0.5" min="0" inputmode="decimal" value="${same ? same.kg || "" : next.kg || ""}" placeholder="0 = corporal" /></label>
+    <div class="lift-sets">${Array.from({ length: t.sets }, (_, n) => `<label><span>Serie ${n + 1}</span><input name="r${n}" type="number" min="0" inputmode="numeric" value="${same?.reps[n] ?? ""}" placeholder="${last?.reps[n] ?? (t.hi || t.unit)}" /></label>`).join("")}</div>
+    <div class="lift-actions"><input name="date" type="date" value="${date}" max="${today()}" aria-label="Fecha" /><button class="btn btn-primary">${same ? "Actualizar" : "Guardar"}</button></div>
+  </form>
+  ${hist.length > 1 ? `<div class="lift-chart" aria-hidden="true">${hist.slice(-14).map((x) => `<span title="${esc(fmtDate(x.date))}"><i style="height:${Math.round(((useKg ? x.kg : Math.max(...x.reps)) / top) * 100)}%"></i></span>`).join("")}</div>` : ""}
+  <ul class="list">${hist.slice().reverse().slice(0, 10).map((x) => `<li><span class="grow">${esc(fmtDate(x.date))}</span><b class="mono">${kgTxt(x.kg)} · ${x.reps.join("/")}</b><button class="del" type="button" data-act="del-lift" data-id="${x.id}" aria-label="Borrar registro">✕</button></li>`).join("") || `<li class="empty">Todavía no hay registros.</li>`}</ul>`;
+}
+function progressCard() {
+  const names = new Map();
+  Object.values(ROUTINE).forEach((d) => isLift(d) && d.items.forEach((i) => names.set(slug(i.n), i)));
+  const rows = [...names].map(([ex, i]) => ({ i, h: liftsOf(ex) })).filter((r) => r.h.length)
+    .sort((a, b) => b.h.at(-1).date.localeCompare(a.h.at(-1).date));
+  return `<div class="card">
+    <div class="card-head"><h2>Progreso</h2><span class="sub">sobrecarga</span></div>
+    ${rows.length ? `<ul class="list lift-list">${rows.slice(0, 12).map(({ i, h }) => {
+      const a = h[0], b = h.at(-1), diff = b.kg - a.kg;
+      return `<li><button type="button" data-act="lift" data-n="${esc(i.n)}" data-rx="${esc(i.rx || "")}"><span class="grow">${esc(i.n)}</span><b class="mono">${b.kg ? kgTxt(b.kg) : b.reps.join("/")}</b><small class="${diff > 0 ? "up" : ""}">${liftNext(b, i.rx).up ? "subir ↑" : diff ? (diff > 0 ? "+" : "") + diff.toLocaleString("es-UY") : "="}</small></button></li>`;
+    }).join("")}</ul>` : `<p class="muted small" style="margin:0">Tocá “+ Anotar” al lado de un ejercicio. Acá vas a ver cuánto subiste en cada uno.</p>`}
+  </div>`;
 }
 /* ---------- Agua ---------- */
 const WATER_TOP = 4000;   // ideal: 4 L o más
@@ -1239,8 +1290,8 @@ const VIEWS = {
       detail = `
         ${PLAN?.W ? phase(PLAN.W, "", warm.length ? rowList(warm, [1, 2]) : "") : ""}
         <div class="table-wrap"><table class="ex-table">
-          <thead><tr><th>#</th><th>Ejercicio</th><th class="num">Series × reps</th><th>Nota</th></tr></thead>
-          <tbody>${d.items.map((i, n) => `<tr class="${i.key ? "key" : ""}"><td>${String(n + 1).padStart(2, "0")}</td><td class="n">${esc(i.n)}${kindTag(i)}</td><td class="num rx">${esc(i.rx || "")}</td><td class="note">${esc(i.note || "")}</td></tr>`).join("")}</tbody>
+          <thead><tr><th>#</th><th>Ejercicio</th><th class="num">Series × reps</th><th>Lo que levanté</th><th>Nota</th></tr></thead>
+          <tbody>${d.items.map((i, n) => `<tr class="${i.key ? "key" : ""}"><td>${String(n + 1).padStart(2, "0")}</td><td class="n">${esc(i.n)}${kindTag(i)}</td><td class="num rx">${esc(i.rx || "")}</td><td class="lift-cell">${liftBtn(i)}</td><td class="note">${esc(i.note || "")}</td></tr>`).join("")}</tbody>
         </table></div>
         ${PLAN?.SS?.[d.letter] ? phase(PLAN.SS[d.letter], "str", str.length ? rowList(str.map((z) => [[z[1].join(" ")], z[2], z[0]]), [1, 2]) : "") : ""}`;
     } else if (isSprint(d) && PLAN?.sprints?.days?.[d.dkey]) {
@@ -1279,6 +1330,7 @@ const VIEWS = {
         ${detail}
       </div>
       <div class="c-4 side stack">
+        ${progressCard()}
         <div class="card">
           <div class="card-head"><h2>Sobre este plan</h2><span class="sub">tocá para abrir</span></div>
           ${b ? `<details class="more" open><summary>${esc(b.title)} <span class="muted small">· ${esc(b.name)}, ${esc(b.weeks)}</span></summary><div class="plan-html"><p>${esc(b.intro || "")}</p></div></details>` : ""}
@@ -1719,10 +1771,21 @@ const VIEWS = {
   },
 
   proyectos() {
+    const editForm = (p) => `<div class="card project c-4">
+      <div class="card-head" style="margin:0"><h2>Editar proyecto</h2></div>
+      <form class="form-col" data-form="proj-edit" data-pid="${p.id}">
+        <input name="name" value="${esc(p.name)}" placeholder="Nombre" aria-label="Nombre" required />
+        <textarea name="desc" rows="3" placeholder="Descripción corta" aria-label="Descripción">${esc(p.desc || "")}</textarea>
+        <input name="url" type="url" value="${esc(p.url || "")}" placeholder="URL del sitio (opcional)" aria-label="URL del sitio" />
+        <input name="repo" type="url" value="${esc(p.repo || "")}" placeholder="URL de GitHub (opcional)" aria-label="URL de GitHub" />
+        <div class="links"><button class="btn btn-primary">Guardar</button><button class="btn" type="button" data-act="proj-cancel">Cancelar</button></div>
+      </form>
+    </div>`;
     return `
     ${head("Proyectos", "Todo lo que estoy construyendo.")}
     <div class="bento">
       ${S.projects.map((p) => {
+        if (p.id === projEdit) return editForm(p);
         const pc = p.tasks.length ? Math.round((p.tasks.filter((t) => t.done).length / p.tasks.length) * 100) : 0;
         return `<div class="card project c-4" data-pid-card="${p.id}">
           <div class="card-head" style="margin:0">
@@ -1734,7 +1797,8 @@ const VIEWS = {
           <div class="links">
             ${p.url ? `<a class="btn btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Sitio ↗</a>` : ""}
             ${p.repo ? `<a class="btn btn-sm" href="${esc(p.repo)}" target="_blank" rel="noopener">GitHub ↗</a>` : ""}
-            <button class="btn btn-sm btn-ghost" data-act="del-proj" data-id="${p.id}">Borrar</button>
+            <button class="btn btn-sm" type="button" data-act="proj-edit" data-id="${p.id}">✎ Editar</button>
+            <button class="btn btn-sm btn-danger" type="button" data-act="del-proj" data-id="${p.id}">Borrar</button>
           </div>
           <div><div style="display:flex;justify-content:space-between;margin-bottom:6px" class="small muted"><span>Progreso</span><span class="mono">${pc}%</span></div><div class="progress"><div style="width:${pc}%"></div></div></div>
           <ul class="list">${p.tasks.map((t) => `<li class="${t.done ? "done" : ""}">
@@ -2176,7 +2240,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && entered) { e.preventDefault(); openCmdk(); }
 });
 
-const UNDOABLE = /^(del-task|del-check|del-weight|del-study|del-idea|del-content|del-note|del-ptask|del-vocab|del-lang-res|del-pin|repo-hide|ch-del|clear-bought|clear-watched)$/;
+const UNDOABLE = /^(del-task|del-check|del-weight|del-study|del-idea|del-content|del-note|del-ptask|del-vocab|del-lang-res|del-pin|repo-hide|ch-del|clear-bought|clear-watched|del-proj|del-lift)$/;
 window.addEventListener("hashchange", () => {
   if (route() === "rutina" && !render.keepDay) { selDay = new Date().getDay(); weekOff = 0; }
   if (route() === "calendario") { calMonth = null; calSel = null; }
@@ -2236,6 +2300,19 @@ document.addEventListener("submit", (e) => {
     case "solin": S.solin.unshift({ id: uid(), ch: selCh.id, title: v.title.trim(), plat: v.plat || "TikTok", stage: 0, hook: "", script: "", link: "", date: "", notes: "" }); break;
     case "content": S.content.push({ id: uid(), title: v.title, cat: cleanTag(v.cat), stage: 0 }); break;
     case "project": S.projects.push({ id: uid(), status: "Activo", tasks: [], ...v }); break;
+    case "proj-edit": {
+      const p = S.projects.find((x) => x.id === f.dataset.pid), name = (v.name || "").trim(); if (!p || !name) return;
+      Object.assign(p, { name, desc: (v.desc || "").trim(), url: (v.url || "").trim(), repo: (v.repo || "").trim() });
+      projEdit = null; toast("Proyecto guardado ✓"); break;
+    }
+    case "lift": {
+      const reps = Object.keys(v).filter((k) => k.startsWith("r")).map((k) => parseInt(v[k], 10)).filter((n) => n > 0);
+      if (!reps.length) { toast("Anotá al menos una serie"); return; }
+      const ex = f.dataset.ex, date = v.date || today(), kg = Math.max(0, parseFloat(v.kg) || 0);
+      S.lifts = S.lifts.filter((x) => !(x.ex === ex && x.date === date));   // un registro por ejercicio y por día
+      S.lifts.push({ id: uid(), ex, date, kg, reps });
+      toast("Series guardadas ✓"); break;
+    }
     case "ptask": S.projects.find((p) => p.id === f.dataset.pid).tasks.push({ id: uid(), text: v.text, done: false }); break;
   }
   commit();
@@ -2280,6 +2357,12 @@ function act(el) {
     case "open-sync": $("#sync-btn").click(); return;
     case "del-pin": S.pins = drop(S.pins); break;
     case "water": addWater(+el.dataset.ml); commit(); return;
+    case "lift": {
+      const n = el.dataset.n, rx = el.dataset.rx;
+      const sel = weekDates(weekOff)[[1, 2, 3, 4, 5, 6, 0].indexOf(selDay)], date = sel && sel <= today() ? sel : today();
+      openPop(`${n} · ${rx}`, () => liftHTML(n, rx, date)); return;
+    }
+    case "del-lift": S.lifts = S.lifts.filter((x) => x.id !== id); break;
     case "pin-tag": pinTag = el.dataset.t; render(); return;
     case "pin-mode": pinMode = el.dataset.m; render(); return;
     case "cat-board": catBoard = el.dataset.b; catMax = 60; render(); return;
@@ -2375,7 +2458,9 @@ function act(el) {
     case "move-content": { const c = byId(S.content); c.stage = Math.max(0, Math.min(3, c.stage + +el.dataset.dir)); break; }
     case "del-content": S.content = drop(S.content); break;
     case "proj-status": byId(S.projects).status = el.value; break;
-    case "del-proj": if (!confirm("¿Borrar este proyecto?")) return; S.projects = drop(S.projects); break;
+    case "del-proj": S.projects = drop(S.projects); break;
+    case "proj-edit": projEdit = id; render(); document.querySelector('form[data-form="proj-edit"] input')?.focus(); return;
+    case "proj-cancel": projEdit = null; render(); return;
     case "toggle-ptask": S.projects.find((p) => p.id === pid).tasks.find((t) => t.id === id).done = el.checked; break;
     case "del-ptask": { const p = S.projects.find((p) => p.id === pid); p.tasks = p.tasks.filter((t) => t.id !== id); break; }
     case "sel-block": viewBlock = el.dataset.block; render(); return;
