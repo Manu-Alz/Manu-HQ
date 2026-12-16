@@ -367,3 +367,9 @@ html[data-theme=claro] .drop { background: #2f8a90; }
 .me-item { font-size: 13.5px; gap: 2px; padding-right: 2px; }
 .me-b { width: 24px; height: 24px; }
 .me-group { padding: 6px 4px; }
+
+/* Selector de idiomas y otros filtros con un campo adentro: el campo queda dentro de la píldora */
+#view > .filters { align-items: center; }
+#view > .filters form.inline { flex: 0 1 150px !important; margin: 0; min-width: 110px; }
+#view > .filters input, #view > .filters select { background: transparent; border: 1px dashed var(--line-2); border-radius: 999px; padding: 7px 14px !important; font-size: 13px; width: 100%; }
+#view > .filters input:focus { border-style: solid; border-color: var(--accent); }
