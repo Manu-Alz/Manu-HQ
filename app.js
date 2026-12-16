@@ -115,6 +115,7 @@ const DEFAULT_STATE = {
   study: [],
   waza: {},
   spots: [{ id: uid(), text: "La Paloma", done: false }, { id: uid(), text: "Punta del Diablo", done: false }, { id: uid(), text: "Playa Brava", done: false }],
+  menuCfg: "",               // menú a tu gusto: JSON con grupos, orden y secciones ocultas ("" = el de fábrica)
   hobbies: [],               // hobbys y cosas para probar: { id, name, topic, status: "probar" | "probando" | "hago" | "dejado", note, link, date }
   lifts: [],                 // sobrecarga progresiva: { id, ex, date, kg, reps: [8, 8, 7] }
   water: {},                 // agua tomada por día, en ml: { "2026-12-07": 1500 }
@@ -2231,13 +2232,54 @@ function refreshWaza() {
    Router
    ========================================================= */
 function route() { let r = location.hash.slice(1); if (r === "solin") r = "contenido"; return VIEWS[r] ? r : "inicio"; }
+/* ---------- Menú editable: orden, grupos y secciones ocultas a tu gusto ---------- */
+const MENU_ALL = NAV.flatMap((g) => g.items);
+const menuLabel = (id) => MENU_ALL.find((x) => x[0] === id)?.[1] || id;
+let menuEdit = false;
+function menuCfg() {
+  let c = null; try { c = JSON.parse(S.menuCfg || "null"); } catch (e) { /* queda el de fábrica */ }
+  const known = new Set(MENU_ALL.map((x) => x[0]));
+  const groups = Array.isArray(c?.groups) && c.groups.length
+    ? c.groups.map((g) => ({ id: String(g.id), name: String(g.name || ""), items: [...new Set((g.items || []).filter((i) => known.has(i)))] }))
+    : NAV.map((g, i) => ({ id: "g" + i, name: g.group || "", items: g.items.map((x) => x[0]) }));
+  const placed = new Set(groups.flatMap((g) => g.items));
+  NAV.forEach((dg, i) => dg.items.forEach(([id]) => {   // una sección nueva de la app entra sola en su grupo de fábrica
+    if (placed.has(id)) return;
+    let g = groups.find((x) => x.id === "g" + i); if (!g) { g = { id: "g" + i, name: dg.group || "", items: [] }; groups.push(g); }
+    g.items.push(id); placed.add(id);
+  }));
+  return { groups, hidden: (Array.isArray(c?.hidden) ? c.hidden : []).filter((i) => known.has(i)) };
+}
+const menuSave = (c) => { S.menuCfg = JSON.stringify(c); commit(); };
+const navGroups = () => { const c = menuCfg(); return c.groups.map((g) => ({ group: g.name, items: g.items.filter((i) => !c.hidden.includes(i)).map((i) => [i, menuLabel(i)]) })).filter((g) => g.items.length); };
+function menuMove(c, id, dir) {
+  const gi = c.groups.findIndex((g) => g.items.includes(id)); if (gi < 0) return;
+  const g = c.groups[gi], ii = g.items.indexOf(id);
+  if (dir < 0) { if (ii > 0) [g.items[ii - 1], g.items[ii]] = [g.items[ii], g.items[ii - 1]]; else if (gi > 0) { g.items.splice(ii, 1); c.groups[gi - 1].items.push(id); } }
+  else { if (ii < g.items.length - 1) [g.items[ii + 1], g.items[ii]] = [g.items[ii], g.items[ii + 1]]; else if (gi < c.groups.length - 1) { g.items.splice(ii, 1); c.groups[gi + 1].items.unshift(id); } }
+}
 function renderNav() {
-  const cur = route();
-  $("#nav").innerHTML = NAV.map((g) => `${g.group ? `<div class="nav-group">${g.group}</div>` : ""}${g.items.map(([id, label]) =>
-    `<a href="#${id}" class="${id === cur ? "active" : ""}" ${id === cur ? 'aria-current="page"' : ""}><span class="ni"><svg viewBox="0 0 24 24"><path d="${ICONS[id]}"/></svg></span>${label}</a>`).join("")}`).join("");
+  const cur = route(), btn = $("#menu-edit-btn");
+  if (btn) btn.textContent = menuEdit ? "✓ Listo" : "✎ Editar menú";
+  if (menuEdit) {
+    const c = menuCfg(), ic = (id) => `<span class="ni"><svg viewBox="0 0 24 24"><path d="${ICONS[id]}"/></svg></span>`;
+    $("#nav").innerHTML = `<p class="me-tip">Arrastrá desde ⠿ o usá las flechas. El ojo oculta una sección (igual la encontrás con Ctrl K).</p>`
+      + c.groups.map((g, gi) => `<div class="me-group" data-gid="${esc(g.id)}">
+        <div class="me-ghead"><input class="me-gname" data-gid="${esc(g.id)}" value="${esc(g.name)}" placeholder="Sin título" maxlength="24" aria-label="Nombre del grupo" />
+          <button type="button" class="me-b" data-act="me-gup" data-id="${esc(g.id)}" aria-label="Subir grupo" ${gi ? "" : "disabled"}>↑</button><button type="button" class="me-b" data-act="me-gdown" data-id="${esc(g.id)}" aria-label="Bajar grupo" ${gi < c.groups.length - 1 ? "" : "disabled"}>↓</button>
+          <button type="button" class="me-b" data-act="me-gdel" data-id="${esc(g.id)}" aria-label="Borrar grupo" title="Borrar grupo vacío">✕</button></div>
+        ${g.items.map((id) => `<div class="me-item ${c.hidden.includes(id) ? "off" : ""}" data-mid="${id}"><span class="me-grip" aria-hidden="true">⠿</span>${ic(id)}<span class="me-l">${esc(menuLabel(id))}</span>
+          <button type="button" class="me-b" data-act="me-up" data-id="${id}" aria-label="Subir">↑</button><button type="button" class="me-b" data-act="me-down" data-id="${id}" aria-label="Bajar">↓</button>
+          <button type="button" class="me-b" data-act="me-eye" data-id="${id}" aria-label="${c.hidden.includes(id) ? "Mostrar" : "Ocultar"}" title="${c.hidden.includes(id) ? "Mostrar" : "Ocultar"}">${c.hidden.includes(id) ? "🚫" : "👁"}</button></div>`).join("") || `<p class="me-empty">Arrastrá una sección hasta acá</p>`}
+      </div>`).join("")
+      + `<div class="me-foot"><button type="button" class="btn btn-sm" data-act="me-gadd">＋ Nuevo grupo</button><button type="button" class="btn btn-sm btn-ghost" data-act="me-reset">Restablecer</button></div>`;
+  } else {
+    $("#nav").innerHTML = navGroups().map((g) => `${g.group ? `<div class="nav-group">${esc(g.group)}</div>` : ""}${g.items.map(([id, label]) =>
+      `<a href="#${id}" class="${id === cur ? "active" : ""}" ${id === cur ? 'aria-current="page"' : ""}><span class="ni"><svg viewBox="0 0 24 24"><path d="${ICONS[id]}"/></svg></span>${label}</a>`).join("")}`).join("");
+  }
   renderTabbar();
 }
-const routeLabel = (r) => NAV.flatMap((g) => g.items).find(([id]) => id === r)?.[1] || "Inicio";
+const routeLabel = (r) => MENU_ALL.find(([id]) => id === r)?.[1] || "Inicio";
 function render() {
   renderNav();
   const v = $("#view"), r = route(), fresh = v.dataset.r !== r;
@@ -2265,7 +2307,7 @@ function renderTabbar() {
 function enhanceView() {
   const v = $("#view"), head = v.querySelector(".page-head > div");
   if (head && !head.querySelector(".kicker")) {
-    const g = NAV.find((x) => x.group && x.items.some(([id]) => id === route()))?.group;
+    const g = menuCfg().groups.find((x) => x.name && x.items.includes(route()))?.name;
     if (g) head.insertAdjacentHTML("afterbegin", `<div class="kicker">${esc(g)}</div>`);
   }
   v.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([aria-label]), textarea:not([aria-label]), select:not([aria-label])").forEach((el) => {
@@ -2295,7 +2337,7 @@ function cmdkItems(q) {
     { k: "Acción", label: "Abrir Spotify (Men)", hint: "Música", run: () => $("#mini-open").click() },
     { k: "Acción", label: "Abrir SoundCloud (Hardtekk Men)", hint: "Música", run: () => $("#scmini-open").click() },
   ];
-  const secs = NAV.flatMap((g) => g.items.map(([id, label]) => ({ k: "Ir a", label, hint: g.group || "", go: id, icon: id })));
+  const secs = menuCfg().groups.flatMap((g) => g.items.map((id) => ({ k: "Ir a", label: menuLabel(id), hint: g.name || "", go: id, icon: id })));
   const items = terms.length ? [...secs, ...acts].filter((x) => hit(`${x.label} ${x.hint}`)) : [...acts.slice(0, 4), ...secs];
   if (t.length >= 2) {   // también busca en lo que escribiste
     [["Tarea", S.tasks, (x) => x.text, "inicio"], ["Idea", S.ideas, (x) => x.text, "ideas"], ["Diario", S.journal, (x) => x.text, "diario"],
@@ -2482,6 +2524,13 @@ function act(el) {
     case "hob-cancel": hobEdit = null; render(); return;
     case "hob-next": { const h = byId(S.hobbies); if (h) h.status = HOB_STATUS[(HOB_STATUS.findIndex((x) => x[0] === h.status) + 1) % HOB_STATUS.length][0]; break; }
     case "hob-starter": HOB_STARTERS.forEach(([topic, list]) => list.forEach((name) => hobbyAdd({ name, topic }))); toast("Ideas cargadas: borrá lo que no te sirva"); break;
+    case "me-edit": menuEdit = !menuEdit; renderNav(); return;
+    case "me-up": case "me-down": { const c = menuCfg(); menuMove(c, id, a === "me-up" ? -1 : 1); menuSave(c); return; }
+    case "me-eye": { const c = menuCfg(); c.hidden = c.hidden.includes(id) ? c.hidden.filter((x) => x !== id) : [...c.hidden, id]; menuSave(c); return; }
+    case "me-gup": case "me-gdown": { const c = menuCfg(), i = c.groups.findIndex((g) => g.id === id), j = i + (a === "me-gup" ? -1 : 1); if (i < 0 || j < 0 || j >= c.groups.length) return; [c.groups[i], c.groups[j]] = [c.groups[j], c.groups[i]]; menuSave(c); return; }
+    case "me-gdel": { const c = menuCfg(), g = c.groups.find((x) => x.id === id); if (!g) return; if (g.items.length) { toast("Primero sacá las secciones de ese grupo"); return; } c.groups = c.groups.filter((x) => x.id !== id); menuSave(c); return; }
+    case "me-gadd": { const c = menuCfg(); c.groups.push({ id: "u" + uid(), name: "Nuevo grupo", items: [] }); menuSave(c); return; }
+    case "me-reset": if (!confirm("¿Volver al menú original?")) return; S.menuCfg = ""; commit(); return;
     case "del-lift": S.lifts = S.lifts.filter((x) => x.id !== id); break;
     case "pin-tag": pinTag = el.dataset.t; render(); return;
     case "pin-mode": pinMode = el.dataset.m; render(); return;
@@ -2658,6 +2707,35 @@ function act(el) {
     dragId = null; commit();
   });
   document.addEventListener("dragend", () => { dragId = null; document.querySelectorAll(".dragging,.drop-before,.drop-after").forEach((x) => x.classList.remove("dragging", "drop-before", "drop-after")); document.querySelectorAll("[data-pid-card][draggable=true]").forEach((c) => (c.draggable = false)); });
+}
+document.addEventListener("change", (e) => {
+  const gid = e.target.classList?.contains("me-gname") && e.target.dataset.gid; if (!gid) return;
+  const c = menuCfg(), g = c.groups.find((x) => x.id === gid); if (!g) return;
+  g.name = e.target.value.trim().slice(0, 24); menuSave(c);
+});
+{
+  let dragMid = null;   // sección que estoy arrastrando en el menú
+  const nav = () => $("#nav");
+  document.addEventListener("mousedown", (e) => { const gr = e.target.closest?.(".me-grip"); if (gr) { const it = gr.closest(".me-item"); if (it) it.draggable = true; } });
+  document.addEventListener("mouseup", () => nav().querySelectorAll(".me-item[draggable=true]").forEach((i) => (i.draggable = false)));
+  document.addEventListener("dragstart", (e) => { const it = e.target.closest?.(".me-item"); if (!it) return; dragMid = it.dataset.mid; it.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragMid); });
+  const clear = () => nav().querySelectorAll(".drop-before,.drop-after,.drop-in").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-in"));
+  document.addEventListener("dragover", (e) => {
+    if (!dragMid) return; const it = e.target.closest?.(".me-item"), grp = e.target.closest?.(".me-group"); if (!grp) return;
+    e.preventDefault(); clear();
+    if (it && it.dataset.mid !== dragMid) { const r = it.getBoundingClientRect(); it.classList.add(e.clientY > r.top + r.height / 2 ? "drop-after" : "drop-before"); }
+    else if (!it) grp.classList.add("drop-in");
+  });
+  document.addEventListener("drop", (e) => {
+    if (!dragMid) return; const it = e.target.closest?.(".me-item"), grp = e.target.closest?.(".me-group"); if (!grp) return;
+    e.preventDefault();
+    const c = menuCfg(); c.groups.forEach((g) => (g.items = g.items.filter((i) => i !== dragMid)));
+    const tg = c.groups.find((g) => g.id === grp.dataset.gid); if (!tg) return;
+    if (it && it.dataset.mid !== dragMid) { const r = it.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2, k = tg.items.indexOf(it.dataset.mid); tg.items.splice(k + (after ? 1 : 0), 0, dragMid); }
+    else tg.items.push(dragMid);
+    dragMid = null; menuSave(c);
+  });
+  document.addEventListener("dragend", () => { dragMid = null; clear(); nav().querySelectorAll(".dragging").forEach((x) => x.classList.remove("dragging")); nav().querySelectorAll(".me-item[draggable=true]").forEach((i) => (i.draggable = false)); });
 }
 document.addEventListener("input", (e) => {
   if (e.target.id !== "hob-q") return;

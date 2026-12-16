@@ -341,3 +341,29 @@ html[data-theme=claro] .drop { background: #2f8a90; }
   .hob-row .hob-link, .hob-row .del { order: 2; }
   .hob-row .grow { order: 3; flex: 1 1 100%; }
 }
+
+/* ---------- Editar menú ---------- */
+.sb-edit { border: 0; background: none; color: var(--dim); font: 500 12.5px var(--font); text-align: left; padding: 4px 12px; cursor: pointer; }
+.sb-edit:hover { color: var(--text); }
+.me-tip { margin: 4px 2px 10px; font-size: 12px; color: var(--dim); line-height: 1.4; }
+.me-group { margin-bottom: 10px; padding: 6px; border: 1px dashed var(--line-2); border-radius: 14px; }
+.me-group.drop-in { border-color: var(--accent); background: var(--accent-soft); }
+.me-ghead { display: flex; align-items: center; gap: 2px; margin-bottom: 4px; }
+.me-gname { flex: 1; min-width: 0; padding: 6px 8px; font-size: 12.5px; border-radius: 10px; }
+.me-item { display: flex; align-items: center; gap: 6px; padding: 6px 4px 6px 2px; border-radius: 10px; border-top: 2px solid transparent; border-bottom: 2px solid transparent; font-size: 14px; }
+.me-item:hover { background: var(--card); }
+.me-item.off { opacity: .45; }
+.me-item.dragging { opacity: .35; }
+.me-item.drop-before { border-top-color: var(--accent); } .me-item.drop-after { border-bottom-color: var(--accent); }
+.me-item .ni { width: 18px; display: grid; place-items: center; color: var(--muted); } .me-item .ni svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.me-grip { cursor: grab; color: var(--dim); padding: 0 4px; user-select: none; }
+.me-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-b { flex: none; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+.me-b:hover:not(:disabled) { background: var(--card-3); color: var(--text); } .me-b:disabled { opacity: .25; cursor: default; }
+.me-empty { margin: 4px 8px 8px; font-size: 12px; color: var(--dim); }
+.me-foot { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 0 10px; }
+@media (hover: none) { .me-grip { display: none; } }
+.me-item .ni { display: none; }
+.me-item { font-size: 13.5px; gap: 2px; padding-right: 2px; }
+.me-b { width: 24px; height: 24px; }
+.me-group { padding: 6px 4px; }
