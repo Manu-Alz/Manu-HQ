@@ -305,3 +305,16 @@ html[data-theme=claro] .drop { background: #2f8a90; }
   .ex-table td.note { grid-column: 2 / -1; }
 }
 @media (max-width: 640px) { .ex-table tbody tr.key { background: var(--card-2); border-radius: 14px; } .ex-table tbody tr.key td { background: transparent; } }
+
+/* ---------- Página Sobrecarga ---------- */
+.kpis.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+@media (max-width: 700px) { .kpis.row3 { grid-template-columns: 1fr; } }
+.ov-list { display: grid; gap: 6px; }
+.ov-row { list-style: none; }
+.ov-row button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 14px; border: 1px solid transparent; border-radius: 14px; background: var(--card-2); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ov-row button:hover { border-color: var(--line-2); }
+.ov-n { display: grid; min-width: 0; } .ov-n b { font-weight: 500; } .ov-n small { color: var(--dim); }
+.ov-l { text-align: right; font: 500 13px var(--mono); }
+.ov-s { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.ov-row.up button { border-color: rgba(94,224,160,.45); }
+.ov-row.up .ov-s { color: #7fe8b4; }

@@ -61,6 +61,7 @@ const cleanTag = (s) => { const t = (s || "").trim().toLowerCase().replace(/\s+/
 const ICONS = {
   inicio: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   rutina: "M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12",
+  sobrecarga: "M3 17l6-6 4 4 8-8M15 7h6v6",
   judo: "M3 9h18v4H3zM10 13l-2.5 8M14 13l2.5 8M12 3v6",
   fisico: "M3 3v18h18M7 15l4-4 3 3 5-6",
   surf: "M2 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0",
@@ -84,7 +85,7 @@ const ICONS = {
 };
 const NAV = [
   { group: null, items: [["inicio", "Inicio"], ["stats", "Dashboard"]] },
-  { group: "Cuerpo", items: [["rutina", "Gym"], ["judo", "Judo"], ["surf", "Surf"], ["comida", "Comida"], ["fisico", "Cambio físico"]] },
+  { group: "Cuerpo", items: [["rutina", "Gym"], ["sobrecarga", "Sobrecarga"], ["judo", "Judo"], ["surf", "Surf"], ["comida", "Comida"], ["fisico", "Cambio físico"]] },
   { group: "Día a día", items: [["calendario", "Calendario"], ["habitos", "Hábitos"], ["compras", "Compras"], ["diario", "Diario"]] },
   { group: "Aprender", items: [["estudio", "Estudio"], ["idiomas", "Idiomas"], ["lectura", "Lectura"]] },
   { group: "Crear", items: [["contenido", "Contenido"], ["proyectos", "Proyectos"], ["repos", "Repos"], ["ideas", "Ideas"]] },
@@ -566,6 +567,10 @@ function refreshPop() {   // si hay un popup abierto lo redibuja (por ejemplo, d
 let weekOff = 0;                     // semana que miro (0 = esta, -1 = la pasada…). No se puede ir hacia adelante.
 let calMonth = null, calSel = null;  // Calendario general: mes (YYYY-MM) y día elegido (null = hoy)
 const gymDone = (date) => S.logs.gym.some((l) => l.date === date);
+/* "Gym" = días de pesas (A–D). "Entrenos" = todo lo que hacés: pesas + atlético + flexibilidad */
+const weightsDay = (date) => { const d = ROUTINE[new Date(date + "T12:00").getDay()]; return !!d && isLift(d); };
+const weightsPlanned = () => Object.values(ROUTINE).filter((d) => d && isLift(d)).length;
+const weightsIn = (dates) => dates.filter((d) => gymDone(d) && weightsDay(d)).length;
 const kindOfDay = (d) => (isOff(d) ? "flex" : isSprint(d) ? "ath" : "gym");   // gimnasio · atlético · flexibilidad: cada uno con su color
 const dateLong = (d) => { const s = new Date(d + "T12:00:00").toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 const rangeLabel = (dates) => {
@@ -1214,6 +1219,7 @@ const VIEWS = {
     const dates = weekDates();
     const gymWeek = dates.filter(gymDone).length;
     const trainDays = 7;   // los 7 días cuentan, también el de flexibilidad
+    const wPlan = weightsPlanned() || 4, wWeek = weightsIn(dates);
     const dom = Object.values(S.waza).filter((v) => v === 2).length;
     const bestLang = S.langs.map((l) => ({ l, n: streakOf(l.days) })).sort((a, b) => b.n - a.n)[0];
     const active = S.projects.filter((p) => p.status === "Activo");
@@ -1243,7 +1249,8 @@ const VIEWS = {
       <div class="c-4 side stack">
         <div class="card summary">
           <a class="srow" href="#fisico"><span class="sl">Peso</span><span class="sv">${nowKg ?? "—"}<small>kg</small></span><span class="sd">meta ${esc(G.walkingTxt)} caminando</span><span class="bar"><i style="width:${pct}%"></i></span></a>
-          <button class="srow" type="button" data-act="open-cal" title="Abrir el calendario para ver y marcar días"><span class="sl">Esta semana</span><span class="sv">${gymWeek}<small>/ ${trainDays}</small></span><span class="sd">días de entreno · tocá para marcar</span><span class="bar"><i style="width:${Math.min(100, (gymWeek / trainDays) * 100)}%"></i></span></button>
+          <button class="srow" type="button" data-act="open-cal" title="Abrir el calendario para ver y marcar días"><span class="sl">Gym · pesas</span><span class="sv">${wWeek}<small>/ ${wPlan}</small></span><span class="sd">días de pesas esta semana</span><span class="bar"><i style="width:${Math.min(100, (wWeek / wPlan) * 100)}%"></i></span></button>
+          <button class="srow" type="button" data-act="open-cal" title="Abrir el calendario para ver y marcar días"><span class="sl">Entrenos</span><span class="sv">${gymWeek}<small>/ ${trainDays}</small></span><span class="sd">pesas + atlético + flexibilidad</span><span class="bar"><i style="width:${Math.min(100, (gymWeek / trainDays) * 100)}%"></i></span></button>
           <a class="srow" href="#judo"><span class="sl">Técnicas de judo</span><span class="sv">${dom}<small>/ 100</small></span><span class="sd">dominadas</span><span class="bar"><i style="width:${dom}%"></i></span></a>
           <a class="srow" href="#idiomas"><span class="sl">Idiomas</span><span class="sv">${bestLang ? bestLang.n : "—"}${bestLang ? "<small>días</small>" : ""}</span><span class="sd">${bestLang ? `racha en ${esc(bestLang.l.name)}` : "agregá un idioma"}</span></a>
         </div>
@@ -1318,7 +1325,7 @@ const VIEWS = {
     }
     const html = `
     ${head("Gym", PLAN?.updated ? esc(PLAN.updated) : "Plan-73: fuerza y potencia para judo −73 kg.",
-      `${warnBadge()}<a class="btn" href="${PLAN73}" target="_blank" rel="noopener">Abrir Plan-73 ↗</a>`, "Plan-73")}
+      `${warnBadge()}<a class="btn" href="#sobrecarga">Sobrecarga progresiva</a><a class="btn" href="${PLAN73}" target="_blank" rel="noopener">Abrir Plan-73 ↗</a>`, "Plan-73")}
     ${PLAN ? `<div class="filters">${PLAN.blocks.map((x) => `<button class="chip ${x.id === b.id ? "on" : ""}" data-act="sel-block" data-block="${x.id}">${esc(x.name)}<span class="muted small mono">${esc(x.weeks)}</span>${x.id === cur.id ? `<span class="dot" style="background:var(--accent)" title="Bloque actual en Plan-73"></span>` : ""}</button>`).join("")}</div>` : ""}
     <div class="bento"><div class="c-12">${gymCal({ sel: selDay, R })}</div></div>
     <div class="bento">
@@ -1341,6 +1348,29 @@ const VIEWS = {
       </div>
     </div>`;
     return html;
+  },
+
+  sobrecarga() {
+    const days = [1, 2, 3, 4, 5, 6, 0].map((dow) => ({ dow, d: ROUTINE[dow] })).filter((x) => x.d && isLift(x.d));
+    const all = days.flatMap((x) => x.d.items.map((i) => ({ i, ex: slug(i.n) })));
+    const withLog = all.filter((x) => liftsOf(x.ex).length), ready = all.filter((x) => liftNext(liftsOf(x.ex).pop(), x.i.rx).up);
+    const lastDate = S.lifts.map((x) => x.date).sort().pop();
+    const row = ({ i, ex }) => {
+      const h = liftsOf(ex), last = h.at(-1), nx = liftNext(last, i.rx), delta = h.length > 1 ? last.kg - h[0].kg : 0;
+      return `<li class="ov-row ${nx.up ? "up" : ""}"><button type="button" data-act="lift" data-n="${esc(i.n)}" data-rx="${esc(i.rx || "")}">
+        <span class="ov-n"><b>${esc(i.n)}</b><small>${esc(i.rx || "")}</small></span>
+        <span class="ov-l">${last ? `${last.kg ? kgTxt(last.kg) + " · " : ""}${last.reps.join("/")}` : "—"}</span>
+        <span class="ov-s">${last ? (nx.up ? (nx.kg ? `Subir a ${kgTxt(nx.kg)}` : "Subir dificultad") : "Mismo peso, más reps") + (delta ? ` · ${delta > 0 ? "+" : ""}${delta.toLocaleString("es-UY")} kg en total` : "") : "Anotar primera vez"}</span>
+      </button></li>`;
+    };
+    return `
+    ${head("Sobrecarga progresiva", "Si llegás al tope de repeticiones en todas las series, subís el peso. Anotá lo que levantás y acá ves cómo vas.", `<a class="btn" href="#rutina">Ir al Gym</a>`, "Cuerpo")}
+    <div class="kpis row3" style="margin-bottom:16px">
+      <div class="kpi"><span class="label-sm">Ejercicios con registro</span><div class="v">${withLog.length}<small>/ ${all.length}</small></div></div>
+      <div class="kpi"><span class="label-sm">Listos para subir</span><div class="v">${ready.length}</div><div class="d">${ready.length ? esc(ready.slice(0, 3).map((x) => x.i.n).join(", ")) : "ninguno todavía"}</div></div>
+      <div class="kpi"><span class="label-sm">Último registro</span><div class="v" style="font-size:26px">${lastDate ? esc(fmtDate(lastDate)) : "—"}</div></div>
+    </div>
+    <div class="bento">${days.map(({ dow, d }) => `<div class="card c-6"><div class="card-head"><div><span class="label-sm">${DAY_NAMES[dow]}</span><h2 style="margin-top:4px">${sessionName(d)}</h2></div></div><ul class="list ov-list">${d.items.map((i) => row({ i, ex: slug(i.n) })).join("")}</ul></div>`).join("") || `<div class="card c-12"><p class="empty">Plan-73 todavía no cargó los días de pesas.</p></div>`}</div>`;
   },
 
   judo() {
@@ -1826,6 +1856,7 @@ const VIEWS = {
     const t = today(), gset = new Set(S.logs.gym.map((l) => l.date));
     const W12 = weeksBack(12), W18 = weeksBack(18);
     const nIn = (set, ds) => ds.filter((d) => set.has(d)).length;
+    const w12 = W12.map((ds) => weightsIn(ds)), wLast4 = w12.slice(-4).reduce((a, b) => a + b, 0), wPlan = weightsPlanned() || 4;
     const g12 = W12.map((ds) => nIn(gset, ds)), gLast4 = g12.slice(-4).reduce((a, b) => a + b, 0), gTotal = nIn(gset, W18.flat()), gBest = Math.max(0, ...g12);
     const wkLabel = (ds, i, n) => (i === n - 1 ? "hoy" : String(+ds[0].slice(8)));
     // Hábitos (últimos 30 días)
@@ -1863,14 +1894,14 @@ const VIEWS = {
     return `
     ${head("Dashboard", "Todo tu progreso y tu día a día en un solo lugar. Sale solo de lo que ya marcás.", warnBadge())}
     <div class="kpis row4" style="margin-bottom:16px">
-      <div class="kpi"><span class="label-sm">Entrenos, últimas 4 semanas</span><div class="v">${gLast4}<small>días</small></div><div class="d">mejor semana: ${gBest} de 7</div></div>
+      <div class="kpi"><span class="label-sm">Entrenos, últimas 4 semanas</span><div class="v">${gLast4}<small>días</small></div><div class="d">${wLast4} de pesas · mejor semana: ${gBest} de 7</div></div>
       <div class="kpi"><span class="label-sm">Hábitos cumplidos</span><div class="v">${hAll}<small>%</small></div><div class="d">promedio de los últimos 30 días</div><div class="bar"><i style="width:${hAll}%"></i></div></div>
       <div class="kpi"><span class="label-sm">Racha de lectura</span><div class="v">${rStreak}<small>días</small></div><div class="d">${doneB.length} de ${goal} libros este año</div></div>
       <div class="kpi"><span class="label-sm">Técnicas de judo</span><div class="v">${dom}<small>/ 100</small></div><div class="d">${learn} aprendiendo</div><div class="bar"><i style="width:${dom}%"></i></div></div>
     </div>
     <div class="dtiles">${tiles.map(([l, n, go]) => `<a class="dtile" href="#${go}"><b>${n}</b><span>${l}</span></a>`).join("")}</div>
     <div class="bento">
-      ${card("c-8", "Entrenos por semana", "últimas 12 semanas", stBars(g12.map((v, i) => ({ v, label: wkLabel(W12[i], i, 12), now: i === 11, title: `Semana del ${fmtDate(W12[i][0])}: ${v} de 7 días` })), 7))}
+      ${card("c-8", "Entrenos y gym por semana", "últimas 12 semanas", `<p class="label-sm" style="margin:0 0 6px">Gym · días de pesas (de ${wPlan})</p>${stBars(w12.map((v, i) => ({ v, label: wkLabel(W12[i], i, 12), now: i === 11, title: `Semana del ${fmtDate(W12[i][0])}: ${v} de ${wPlan} días de pesas` })), wPlan)}<p class="label-sm" style="margin:18px 0 6px">Entrenos · todos los días (de 7)</p>${stBars(g12.map((v, i) => ({ v, label: "", now: i === 11, title: `Semana del ${fmtDate(W12[i][0])}: ${v} de 7 días` })), 7)}`)}
       ${card("c-4", "Judo", "técnicas del Kodokan", `<div class="ring-row">${stRing(dom, String(dom), "de 100")}<ul class="legend"><li><i class="lg a"></i><b>${dom}</b> dominadas</li><li><i class="lg b"></i><b>${learn}</b> aprendiendo</li><li><i class="lg c"></i><b>${100 - dom - learn}</b> sin empezar</li></ul></div><a class="small" href="#judo">Ver las 100 técnicas →</a>`)}
       ${card("c-6", "Constancia en el gimnasio", `${gTotal} entrenos en 18 semanas`, stHeat(W18, (d) => (gset.has(d) ? 4 : 0)))}
       ${card("c-6", "Constancia en hábitos", "cuántos cumplís cada día", stHeat(W18, hlevel))}
@@ -2359,7 +2390,7 @@ function act(el) {
     case "water": addWater(+el.dataset.ml); commit(); return;
     case "lift": {
       const n = el.dataset.n, rx = el.dataset.rx;
-      const sel = weekDates(weekOff)[[1, 2, 3, 4, 5, 6, 0].indexOf(selDay)], date = sel && sel <= today() ? sel : today();
+      const sel = weekDates(weekOff)[[1, 2, 3, 4, 5, 6, 0].indexOf(selDay)], date = route() === "rutina" && sel && sel <= today() ? sel : today();
       openPop(`${n} · ${rx}`, () => liftHTML(n, rx, date)); return;
     }
     case "del-lift": S.lifts = S.lifts.filter((x) => x.id !== id); break;
