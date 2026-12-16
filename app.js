@@ -61,6 +61,7 @@ const cleanTag = (s) => { const t = (s || "").trim().toLowerCase().replace(/\s+/
 const ICONS = {
   inicio: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   rutina: "M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12",
+  hobbys: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
   sobrecarga: "M3 17l6-6 4 4 8-8M15 7h6v6",
   judo: "M3 9h18v4H3zM10 13l-2.5 8M14 13l2.5 8M12 3v6",
   fisico: "M3 3v18h18M7 15l4-4 3 3 5-6",
@@ -86,7 +87,7 @@ const ICONS = {
 const NAV = [
   { group: null, items: [["inicio", "Inicio"], ["stats", "Dashboard"]] },
   { group: "Cuerpo", items: [["rutina", "Gym"], ["sobrecarga", "Sobrecarga"], ["judo", "Judo"], ["surf", "Surf"], ["comida", "Comida"], ["fisico", "Cambio físico"]] },
-  { group: "Día a día", items: [["calendario", "Calendario"], ["habitos", "Hábitos"], ["compras", "Compras"], ["diario", "Diario"]] },
+  { group: "Día a día", items: [["calendario", "Calendario"], ["habitos", "Hábitos"], ["compras", "Compras"], ["hobbys", "Hobbys"], ["diario", "Diario"]] },
   { group: "Aprender", items: [["estudio", "Estudio"], ["idiomas", "Idiomas"], ["lectura", "Lectura"]] },
   { group: "Crear", items: [["contenido", "Contenido"], ["proyectos", "Proyectos"], ["repos", "Repos"], ["ideas", "Ideas"]] },
   { group: "Guardados", items: [["pinterest", "Pinterest"], ["media", "Fotos"], ["watch", "Para ver"]] },
@@ -114,6 +115,7 @@ const DEFAULT_STATE = {
   study: [],
   waza: {},
   spots: [{ id: uid(), text: "La Paloma", done: false }, { id: uid(), text: "Punta del Diablo", done: false }, { id: uid(), text: "Playa Brava", done: false }],
+  hobbies: [],               // hobbys y cosas para probar: { id, name, topic, status: "probar" | "probando" | "hago" | "dejado", note, link, date }
   lifts: [],                 // sobrecarga progresiva: { id, ex, date, kg, reps: [8, 8, 7] }
   water: {},                 // agua tomada por día, en ml: { "2026-12-07": 1500 }
   habits: {},                // { "2026-11-17": ["agua", "sueno"] }: lo que cumplí cada día
@@ -153,7 +155,7 @@ function normalize(data) {
   const s = { ...structuredClone(DEFAULT_STATE), ...data };
   s.logs = { ...DEFAULT_STATE.logs, ...s.logs };
   for (const k of ["waza", "notes", "habits", "water"]) s[k] = s[k] || {};
-  for (const k of ["tasks", "weights", "projects", "content", "ideas", "study", "spots", "langs", "buy", "watch", "music", "sc", "journal", "pins", "media", "books", "readDays", "solin", "repoHide", "channels", "lifts"]) s[k] = Array.isArray(s[k]) ? s[k] : [];
+  for (const k of ["tasks", "weights", "projects", "content", "ideas", "study", "spots", "langs", "buy", "watch", "music", "sc", "journal", "pins", "media", "books", "readDays", "solin", "repoHide", "channels", "lifts", "hobbies"]) s[k] = Array.isArray(s[k]) ? s[k] : [];
   // Las notas libres viejas de Uruguay pasan a la lista de notas (una sola vez)
   if (s.uyNotes) { (s.notes.uruguay = s.notes.uruguay || []).unshift({ id: uid(), text: s.uyNotes, date: today() }); }
   // "Estilo de vida" se reemplazó por Hábitos: sus lugares y notas pasan a Ideas, una sola vez.
@@ -680,6 +682,77 @@ function habitList() {
   const list = rows.map((r) => { const name = (r[0] || []).join(" ").trim(); return { key: slug(name), name, goal: (r[1] || []).join(" ").trim() }; }).filter((h) => h.key);
   const base = list.length ? list : ["Calorías", "Proteína", "Creatina", "Agua", "Sueño"].map((name) => ({ key: slug(name), name, goal: "" }));
   return [{ key: "entreno", name: "Entrené", goal: "", gym: true }, ...base];
+}
+/* ---------- Hobbys y cosas para probar ---------- */
+const HOB_STATUS = [["probar", "Quiero probar", "💡"], ["probando", "Probando", "🔥"], ["hago", "Lo hago", "✅"], ["dejado", "No era lo mío", "💤"]];
+const HOB_TOPICS = ["Deporte y aire libre", "Música", "Arte y creatividad", "Cocina", "Tecnología", "Juegos", "Viajes y salidas", "Aprender", "Bienestar", "Otros"];
+const HOB_STARTERS = [
+  ["Deporte y aire libre", ["Escalada en roca", "Skate", "Trekking de un día", "Kayak / paddle surf", "Natación en aguas abiertas"]],
+  ["Música", ["Aprender guitarra", "Producir un beat", "Ir a un recital en vivo"]],
+  ["Arte y creatividad", ["Fotografía analógica", "Dibujo con modelo vivo", "Cerámica", "Editar un video corto"]],
+  ["Cocina", ["Hacer pan de masa madre", "Sushi casero", "Una receta nueva por semana"]],
+  ["Tecnología", ["Armar un proyecto con Arduino", "Programar un juego chico"]],
+  ["Juegos", ["Ajedrez online", "Jugar un juego de mesa nuevo"]],
+  ["Viajes y salidas", ["Acampar en la costa", "Un pueblo de Uruguay que no conozca"]],
+  ["Aprender", ["Un idioma nuevo (30 días)", "Primeros auxilios"]],
+  ["Bienestar", ["Meditar 10 minutos", "Baño frío"]],
+];
+let hobSt = "", hobQ = "", hobEdit = null, hobHideOld = false;
+const hobUrl = (l) => { l = (l || "").trim(); return !l ? "" : /^https?:\/\//i.test(l) ? l : "https://" + l; };
+function hobbyAdd(o) {
+  const name = (o.name || "").trim(); if (!name) return false;
+  S.hobbies.unshift({ id: uid(), name: name.slice(0, 80), topic: (o.topic || "").trim().slice(0, 40) || "Otros", status: o.status || "probar", note: (o.note || "").trim().slice(0, 400), link: hobUrl(o.link), date: today() });
+  return true;
+}
+function hobbyView() {
+  const q = plain(hobQ), match = (h) => (!hobSt || h.status === hobSt) && (!hobHideOld || h.status !== "dejado") && (!q || plain(`${h.name} ${h.topic} ${h.note}`).includes(q));
+  const shown = S.hobbies.filter(match), order = { probando: 0, hago: 1, probar: 2, dejado: 3 };
+  const topics = [...new Set([...HOB_TOPICS.filter((t) => S.hobbies.some((h) => h.topic === t)), ...S.hobbies.map((h) => h.topic).filter((t) => !HOB_TOPICS.includes(t)).sort((a, b) => a.localeCompare(b, "es"))])].filter((t) => shown.some((h) => h.topic === t));
+  const allTopics = [...new Set([...HOB_TOPICS, ...S.hobbies.map((h) => h.topic)])];
+  const cnt = (st) => S.hobbies.filter((h) => !st || h.status === st).length;
+  const chip = (id, label, n) => `<button class="chip ${hobSt === id ? "on" : ""}" type="button" data-act="hob-st" data-st="${id}">${esc(label)}<span class="muted small mono">${n}</span></button>`;
+  const pill = (h) => { const [, lbl, ic] = HOB_STATUS.find((x) => x[0] === h.status) || HOB_STATUS[0]; return `<button class="hob-pill st-${h.status}" type="button" data-act="hob-next" data-id="${h.id}" title="${esc(lbl)} · tocá para cambiar">${ic} ${esc(lbl)}</button>`; };
+  const row = (h) => h.id === hobEdit
+    ? `<li class="hob-edit"><form class="form-col" data-form="hobby-edit" data-id="${h.id}">
+        <input name="name" value="${esc(h.name)}" required maxlength="80" aria-label="Nombre" />
+        <div class="row"><input name="topic" list="hob-topics" value="${esc(h.topic)}" maxlength="40" aria-label="Tema" /><select name="status" aria-label="Estado">${HOB_STATUS.map(([k, l]) => `<option value="${k}" ${k === h.status ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <input name="link" value="${esc(h.link || "")}" placeholder="Link (opcional)" aria-label="Link" />
+        <textarea name="note" rows="2" placeholder="Notas: dónde, con quién, qué necesito…" aria-label="Notas">${esc(h.note || "")}</textarea>
+        <div class="links"><button class="btn btn-primary btn-sm">Guardar</button><button class="btn btn-sm" type="button" data-act="hob-cancel">Cancelar</button></div>
+      </form></li>`
+    : `<li class="hob-row ${h.status === "dejado" ? "off" : ""}">
+        ${pill(h)}
+        <span class="grow"><b>${esc(h.name)}</b>${h.note ? `<span class="buy-note">${linkify(h.note)}</span>` : ""}</span>
+        ${h.link ? `<a class="hob-link" href="${esc(h.link)}" target="_blank" rel="noopener" title="${esc(h.link)}" aria-label="Abrir link">↗</a>` : ""}
+        <button class="del" type="button" data-act="hob-edit" data-id="${h.id}" title="Editar" aria-label="Editar">✎</button>
+        <button class="del" type="button" data-act="del-hobby" data-id="${h.id}" title="Borrar" aria-label="Borrar">✕</button></li>`;
+  const section = (t) => {
+    const all = S.hobbies.filter((h) => h.topic === t), mine = shown.filter((h) => h.topic === t).sort((a, b) => order[a.status] - order[b.status]);
+    const hecho = all.filter((h) => h.status === "hago" || h.status === "probando").length;
+    return `<div class="card c-6 hob-sec">
+      <div class="card-head"><h2>${esc(t)}</h2><span class="sub">${hecho} de ${all.length} en marcha</span></div>
+      <div class="progress" style="margin-bottom:12px"><div style="width:${all.length ? Math.round((hecho / all.length) * 100) : 0}%"></div></div>
+      <ul class="list">${mine.map(row).join("")}</ul>
+      <form class="inline" data-form="hobby-quick" data-topic="${esc(t)}"><input name="name" placeholder="+ Agregar en ${esc(t)}…" maxlength="80" required aria-label="Agregar en ${esc(t)}" /><button class="btn btn-sm">Agregar</button></form>
+    </div>`;
+  };
+  return `
+    ${head("Hobbys", "Lo que hago y lo que quiero probar, ordenado por tema. Tocá el estado para cambiarlo.")}
+    <datalist id="hob-topics">${allTopics.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
+    <div class="card hob-add">
+      <form class="form-col" data-form="hobby" autocomplete="off">
+        <div class="row"><input name="name" placeholder="Algo que hago o quiero probar…" required maxlength="80" aria-label="Nombre" /><input name="topic" list="hob-topics" placeholder="Tema (elegí o escribí uno nuevo)" maxlength="40" aria-label="Tema" /></div>
+        <div class="row"><select name="status" aria-label="Estado">${HOB_STATUS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><input name="link" placeholder="Link (opcional)" aria-label="Link" /></div>
+        <textarea name="note" rows="2" placeholder="Notas: dónde, con quién, qué necesito, cuánto cuesta…" aria-label="Notas"></textarea>
+        <div class="links"><button class="btn btn-primary">Agregar</button></div>
+      </form>
+    </div>
+    <div class="hob-bar">
+      <div class="filters" style="margin:0">${chip("", "Todo", cnt())}${HOB_STATUS.map(([k, l]) => chip(k, l, cnt(k))).join("")}</div>
+      <input id="hob-q" type="search" value="${esc(hobQ)}" placeholder="Buscar…" aria-label="Buscar en hobbys" autocomplete="off" />
+      <label class="hob-chk"><input type="checkbox" data-act="hob-old" ${hobHideOld ? "checked" : ""} /> Ocultar los que dejé</label>
+    </div>
+    ${topics.length ? `<div class="bento">${topics.map(section).join("")}</div>` : `<div class="card"><p class="empty">${S.hobbies.length ? "No hay nada con ese filtro." : "Todavía no anotaste nada. Agregá lo primero arriba, o cargá una lista de ideas para arrancar."}</p>${S.hobbies.length ? "" : `<div style="text-align:center;margin-top:8px"><button class="btn" type="button" data-act="hob-starter">Cargar ideas de ejemplo</button></div>`}</div>`}`;
 }
 /* ---------- Sobrecarga progresiva ----------
    Regla del plan: cuando llegás al tope del rango en todas las series, subís el peso; si no, sumás repeticiones. */
@@ -1373,6 +1446,8 @@ const VIEWS = {
     <div class="bento">${days.map(({ dow, d }) => `<div class="card c-6"><div class="card-head"><div><span class="label-sm">${DAY_NAMES[dow]}</span><h2 style="margin-top:4px">${sessionName(d)}</h2></div></div><ul class="list ov-list">${d.items.map((i) => row({ i, ex: slug(i.n) })).join("")}</ul></div>`).join("") || `<div class="card c-12"><p class="empty">Plan-73 todavía no cargó los días de pesas.</p></div>`}</div>`;
   },
 
+  hobbys() { return hobbyView(); },
+
   judo() {
     const q = JUDO_QUOTES[quoteIdx];
     const all = WAZA_GROUPS.flatMap((g) => g.items);
@@ -1884,7 +1959,7 @@ const VIEWS = {
     const jc = {}; S.journal.forEach((e) => { jc[e.date] = (jc[e.date] || 0) + 1; });
     const jlevel = (d) => { const n = jc[d] || 0; return n ? Math.min(4, n + 1) : 0; };
     const jDays = Object.keys(jc).length;
-    const tiles = [["Tareas abiertas", S.tasks.filter((x) => !x.done).length, "inicio"], ["Ideas", S.ideas.length, "ideas"], ["Proyectos activos", S.projects.filter((p) => p.status === "Activo").length, "proyectos"], ["Por comprar", S.buy.filter((x) => !x.done).length, "compras"], ["Para ver", S.watch.filter((x) => !x.done).length, "watch"], ["Videos en camino", S.solin.filter((v) => v.stage < 4).length, "contenido"], ["Palabras", S.langs.reduce((a, l) => a + (l.vocab || []).length, 0), "idiomas"], ["Fotos", S.media.length, "media"], ["Pins", S.pins.length, "pinterest"], ["Entradas del diario", S.journal.length, "diario"]];
+    const tiles = [["Tareas abiertas", S.tasks.filter((x) => !x.done).length, "inicio"], ["Ideas", S.ideas.length, "ideas"], ["Proyectos activos", S.projects.filter((p) => p.status === "Activo").length, "proyectos"], ["Por comprar", S.buy.filter((x) => !x.done).length, "compras"], ["Para ver", S.watch.filter((x) => !x.done).length, "watch"], ["Videos en camino", S.solin.filter((v) => v.stage < 4).length, "contenido"], ["Palabras", S.langs.reduce((a, l) => a + (l.vocab || []).length, 0), "idiomas"], ["Fotos", S.media.length, "media"], ["Pins", S.pins.length, "pinterest"], ["Entradas del diario", S.journal.length, "diario"], ["Hobbys y por probar", S.hobbies.length, "hobbys"]];
     const soon = [
       ...S.tasks.filter((x) => !x.done && x.due).map((x) => ({ date: x.due, text: x.text, kind: "Tarea", go: "inicio" })),
       ...S.study.filter((x) => !x.done && x.due).map((x) => ({ date: x.due, text: `${x.subject} · ${x.text}`, kind: "Estudio", go: "estudio" })),
@@ -2271,7 +2346,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && entered) { e.preventDefault(); openCmdk(); }
 });
 
-const UNDOABLE = /^(del-task|del-check|del-weight|del-study|del-idea|del-content|del-note|del-ptask|del-vocab|del-lang-res|del-pin|repo-hide|ch-del|clear-bought|clear-watched|del-proj|del-lift)$/;
+const UNDOABLE = /^(del-task|del-check|del-weight|del-study|del-idea|del-content|del-note|del-ptask|del-vocab|del-lang-res|del-pin|repo-hide|ch-del|clear-bought|clear-watched|del-proj|del-lift|del-hobby)$/;
 window.addEventListener("hashchange", () => {
   if (route() === "rutina" && !render.keepDay) { selDay = new Date().getDay(); weekOff = 0; }
   if (route() === "calendario") { calMonth = null; calSel = null; }
@@ -2331,6 +2406,13 @@ document.addEventListener("submit", (e) => {
     case "solin": S.solin.unshift({ id: uid(), ch: selCh.id, title: v.title.trim(), plat: v.plat || "TikTok", stage: 0, hook: "", script: "", link: "", date: "", notes: "" }); break;
     case "content": S.content.push({ id: uid(), title: v.title, cat: cleanTag(v.cat), stage: 0 }); break;
     case "project": S.projects.push({ id: uid(), status: "Activo", tasks: [], ...v }); break;
+    case "hobby": if (!hobbyAdd(v)) return; toast("Anotado ✓"); break;
+    case "hobby-quick": if (!hobbyAdd({ name: v.name, topic: f.dataset.topic })) return; break;
+    case "hobby-edit": {
+      const h = S.hobbies.find((x) => x.id === f.dataset.id), name = (v.name || "").trim(); if (!h || !name) return;
+      Object.assign(h, { name, topic: (v.topic || "").trim().slice(0, 40) || "Otros", status: v.status || h.status, link: hobUrl(v.link), note: (v.note || "").trim().slice(0, 400) });
+      hobEdit = null; toast("Guardado ✓"); break;
+    }
     case "proj-edit": {
       const p = S.projects.find((x) => x.id === f.dataset.pid), name = (v.name || "").trim(); if (!p || !name) return;
       Object.assign(p, { name, desc: (v.desc || "").trim(), url: (v.url || "").trim(), repo: (v.repo || "").trim() });
@@ -2393,6 +2475,13 @@ function act(el) {
       const sel = weekDates(weekOff)[[1, 2, 3, 4, 5, 6, 0].indexOf(selDay)], date = route() === "rutina" && sel && sel <= today() ? sel : today();
       openPop(`${n} · ${rx}`, () => liftHTML(n, rx, date)); return;
     }
+    case "del-hobby": S.hobbies = drop(S.hobbies); break;
+    case "hob-st": hobSt = el.dataset.st; render(); return;
+    case "hob-old": hobHideOld = el.checked; render(); return;
+    case "hob-edit": hobEdit = id; render(); document.querySelector('form[data-form="hobby-edit"] input')?.focus(); return;
+    case "hob-cancel": hobEdit = null; render(); return;
+    case "hob-next": { const h = byId(S.hobbies); if (h) h.status = HOB_STATUS[(HOB_STATUS.findIndex((x) => x[0] === h.status) + 1) % HOB_STATUS.length][0]; break; }
+    case "hob-starter": HOB_STARTERS.forEach(([topic, list]) => list.forEach((name) => hobbyAdd({ name, topic }))); toast("Ideas cargadas: borrá lo que no te sirva"); break;
     case "del-lift": S.lifts = S.lifts.filter((x) => x.id !== id); break;
     case "pin-tag": pinTag = el.dataset.t; render(); return;
     case "pin-mode": pinMode = el.dataset.m; render(); return;
@@ -2570,6 +2659,11 @@ function act(el) {
   });
   document.addEventListener("dragend", () => { dragId = null; document.querySelectorAll(".dragging,.drop-before,.drop-after").forEach((x) => x.classList.remove("dragging", "drop-before", "drop-after")); document.querySelectorAll("[data-pid-card][draggable=true]").forEach((c) => (c.draggable = false)); });
 }
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "hob-q") return;
+  hobQ = e.target.value; const pos = e.target.selectionStart; render();
+  const i = $("#hob-q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); }
+});
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (el && el.tagName !== "SELECT" && el.type !== "checkbox" && el.type !== "date") act(el);
