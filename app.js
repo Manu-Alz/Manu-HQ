@@ -2820,9 +2820,8 @@ $("#import-file").addEventListener("change", async (e) => {
   const file = e.target.files[0]; if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    if (!confirm("Esto reemplaza los datos actuales de este navegador. ¿Seguir?")) return;
-    S = normalize(data);
-    commit(); toast("Datos importados ✓");
+    S = normalize(unite(normalize(data), S));
+    commit(); toast("Datos importados: se sumaron a los que ya tenías ✓");
   } catch { alert("Ese archivo no es un backup válido."); }
   e.target.value = "";
 });
@@ -2884,6 +2883,38 @@ function mergeAny(b, l, r) {
   }
   return sameJ(l, b) ? r : l;
 }
+/* ---------- Nada se pierde: juntar sin borrar ---------- */
+const isEmpty = (x) => x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length) || (isObj(x) && !Object.keys(x).length);
+/* Junta todo lo de los dos. Si algo está en ambos y difiere, vale `a`; lo vacío de `a` se completa con `b`. */
+function unite(a, b) {
+  if (isEmpty(a)) return b === undefined ? a : b;
+  if (isEmpty(b)) return a;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const B = new Map(b.map((x) => [keyOf(x), x])), A = new Set(a.map(keyOf));
+    return [...a.map((x) => (B.has(keyOf(x)) ? unite(x, B.get(keyOf(x))) : x)), ...b.filter((x) => !A.has(keyOf(x)))];
+  }
+  if (isObj(a) && isObj(b)) { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = k in a ? unite(a[k], b[k]) : b[k]; return o; }
+  return a;
+}
+/* Cuántas cosas que tengo acá desaparecerían si aceptara `next` */
+function lostCount(mine, next) {
+  if (isEmpty(mine)) return 0;
+  if (isEmpty(next)) return Array.isArray(mine) ? mine.length : isObj(mine) ? Object.keys(mine).length : 1;
+  if (Array.isArray(mine) && Array.isArray(next)) { const N = new Map(next.map((x) => [keyOf(x), x])); return mine.reduce((n, x) => n + (N.has(keyOf(x)) ? lostCount(x, N.get(keyOf(x))) : 1), 0); }
+  if (isObj(mine) && isObj(next)) return Object.keys(mine).reduce((n, k) => n + lostCount(mine[k], next[k]), 0);
+  return 0;
+}
+const MAX_LOSS = 5;   // otro dispositivo puede borrar de a poco; un borrado grande de golpe no se acepta
+/* Trae `next` de la nube; si borraría mucho de lo que hay acá, junta los dos y vuelve a subir */
+async function takeRemote(next, keepBase) {
+  if (lostCount(S, next) > MAX_LOSS) {
+    const all = unite(S, next); all.updatedAt = Date.now();
+    applyRemote(all, true); await syncPush(); toast("La nube venía con cosas de menos: conservé todo lo tuyo");
+    return;
+  }
+  applyRemote(next, keepBase);
+  if (keepBase) await syncPush(); else setSync("ok");
+}
 function applyRemote(data, keepBase) {
   const mediaBefore = S.media.map((m) => m.id);
   S = normalize(data);
@@ -2919,15 +2950,16 @@ async function syncNow() {
     if (!r) await syncPush();
     else if (rt === lt) { if (!base) setBase(); setSync("ok"); }
     else if (bt === rt) await syncPush();                        // solo cambió este dispositivo
-    else if (bt === lt) { applyRemote(r); setSync("ok"); }       // solo cambió la nube
+    else if (bt === lt) await takeRemote(r);                     // solo cambió la nube
     else if (base) {                                             // cambiaron los dos: junto
       const merged = mergeAny(base, S, r);
       merged.updatedAt = Date.now();
-      applyRemote(merged, true);                                 // la base se actualiza recién cuando la subida sale bien
-      await syncPush();
+      await takeRemote(merged, true);                            // la base se actualiza recién cuando la subida sale bien
     }
-    else if (rt > lt) { applyRemote(r); setSync("ok"); }         // primera vez sin base: gana el más nuevo
-    else await syncPush();
+    else {                                                       // primera vez sin base: junto los dos, nada se borra
+      const all = rt > lt ? unite(r, S) : unite(S, r); all.updatedAt = Date.now();
+      applyRemote(all, true); await syncPush();
+    }
   } catch (e) { syncFail(e); }
   syncBusy = false;
   mediaTick();   // después de sincronizar los datos: subir y bajar fotos
@@ -2945,9 +2977,12 @@ async function syncConnect(token) {
     if (found) {
       SYNC.gist = found.id;
       const r = await remoteRead();
-      const useCloud = r && (!hasLocalData() || confirm("Ya hay datos guardados en la nube.\n\nAceptar: traer los de la nube a este dispositivo (reemplaza lo que hay acá).\nCancelar: subir lo de este dispositivo y reemplazar la nube."));
-      if (useCloud) { applyRemote(r); setSync("ok"); }
-      else { S.updatedAt = Date.now(); lsSet(STORE_KEY, JSON.stringify(S)); await syncPush(); }
+      // nunca se reemplaza nada: si este dispositivo ya tenía datos, se juntan con los de la nube
+      if (r) {
+        const own = hasLocalData(), all = own ? unite(r, S) : r;
+        if (own) { all.updatedAt = Date.now(); applyRemote(all, true); await syncPush(); }
+        else { applyRemote(all); setSync("ok"); }
+      } else { S.updatedAt = Date.now(); lsSet(STORE_KEY, JSON.stringify(S)); await syncPush(); }
     } else {
       S.updatedAt = S.updatedAt || Date.now(); lsSet(STORE_KEY, JSON.stringify(S));
       const g = await gh("/gists", { method: "POST", body: JSON.stringify({ description: "Manu HQ · datos sincronizados", public: false, files: { [SYNC_FILE]: { content: JSON.stringify(S) } } }) });
@@ -2974,6 +3009,25 @@ $("#sync-form").addEventListener("submit", async (e) => {
   if (await syncConnect(token)) $("#sync-dialog").close();
 });
 $("#sync-now").addEventListener("click", syncNow);
+/* Recuperar: GitHub guarda cada versión del gist. Recuperar una SUMA lo que tenía a lo de hoy, sin borrar nada. */
+$("#sync-hist-btn").addEventListener("click", async () => {
+  const box = $("#sync-hist"); box.innerHTML = `<p class="small muted">Buscando…</p>`;
+  try {
+    const g = await gh("/gists/" + SYNC.gist);
+    box.innerHTML = `<p class="small muted">Elegí una fecha de antes del problema. Lo de esa versión se suma a lo de ahora.</p><ul class="list hist">${(g.history || []).map((h) => `<li><span class="grow">${esc(new Date(h.committed_at).toLocaleString("es-UY", { dateStyle: "medium", timeStyle: "short" }))}</span><button type="button" class="btn btn-sm" data-ver="${esc(h.version)}">Recuperar</button></li>`).join("")}</ul>`;
+  } catch (e) { box.innerHTML = `<p class="small muted">No pude leer el historial. Probá de nuevo.</p>`; }
+});
+$("#sync-hist").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-ver]"); if (!b) return;
+  b.disabled = true;
+  try {
+    const g = await gh(`/gists/${SYNC.gist}/${b.dataset.ver}`), f = g.files[SYNC_FILE];
+    const old = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content);
+    const all = unite(normalize(old), S); all.updatedAt = Date.now();
+    applyRemote(all, true); await syncPush();
+    b.textContent = "✓ Recuperada"; toast("Recuperado: nada de lo actual se borró");
+  } catch (e2) { b.disabled = false; toast("No pude recuperar esa versión"); }
+});
 $("#sync-disconnect").addEventListener("click", () => {
   if (!confirm("Este dispositivo deja de sincronizar. Los datos quedan acá y en la nube. ¿Seguir?")) return;
   SYNC = {}; lsDel(SYNC_KEY); lsDel(BASE_KEY); setSync("off"); $("#sync-dialog").close();

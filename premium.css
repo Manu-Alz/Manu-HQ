@@ -463,3 +463,4 @@ html[data-theme=claro] .drop { background: #2f8a90; }
   .ch-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .ch-sounds { gap: 10px; } .ch-snd { padding: 12px; } .ch-snd button { flex-direction: column; gap: 8px; text-align: center; font-size: 13.5px; }
 }
+#sync-hist .hist { max-height: 220px; overflow-y: auto; }
