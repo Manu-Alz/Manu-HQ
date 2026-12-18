@@ -2896,25 +2896,6 @@ function unite(a, b) {
   if (isObj(a) && isObj(b)) { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = k in a ? unite(a[k], b[k]) : b[k]; return o; }
   return a;
 }
-/* Cuántas cosas que tengo acá desaparecerían si aceptara `next` */
-function lostCount(mine, next) {
-  if (isEmpty(mine)) return 0;
-  if (isEmpty(next)) return Array.isArray(mine) ? mine.length : isObj(mine) ? Object.keys(mine).length : 1;
-  if (Array.isArray(mine) && Array.isArray(next)) { const N = new Map(next.map((x) => [keyOf(x), x])); return mine.reduce((n, x) => n + (N.has(keyOf(x)) ? lostCount(x, N.get(keyOf(x))) : 1), 0); }
-  if (isObj(mine) && isObj(next)) return Object.keys(mine).reduce((n, k) => n + lostCount(mine[k], next[k]), 0);
-  return 0;
-}
-const MAX_LOSS = 5;   // otro dispositivo puede borrar de a poco; un borrado grande de golpe no se acepta
-/* Trae `next` de la nube; si borraría mucho de lo que hay acá, junta los dos y vuelve a subir */
-async function takeRemote(next, keepBase) {
-  if (lostCount(S, next) > MAX_LOSS) {
-    const all = unite(S, next); all.updatedAt = Date.now();
-    applyRemote(all, true); await syncPush(); toast("La nube venía con cosas de menos: conservé todo lo tuyo");
-    return;
-  }
-  applyRemote(next, keepBase);
-  if (keepBase) await syncPush(); else setSync("ok");
-}
 function applyRemote(data, keepBase) {
   const mediaBefore = S.media.map((m) => m.id);
   S = normalize(data);
@@ -2950,16 +2931,14 @@ async function syncNow() {
     if (!r) await syncPush();
     else if (rt === lt) { if (!base) setBase(); setSync("ok"); }
     else if (bt === rt) await syncPush();                        // solo cambió este dispositivo
-    else if (bt === lt) await takeRemote(r);                     // solo cambió la nube
+    else if (bt === lt) { applyRemote(r); setSync("ok"); }       // solo cambió la nube
     else if (base) {                                             // cambiaron los dos: junto
       const merged = mergeAny(base, S, r);
       merged.updatedAt = Date.now();
-      await takeRemote(merged, true);                            // la base se actualiza recién cuando la subida sale bien
+      applyRemote(merged, true);                                 // la base se actualiza recién cuando la subida sale bien
+      await syncPush();
     }
-    else {                                                       // primera vez sin base: junto los dos, nada se borra
-      const all = rt > lt ? unite(r, S) : unite(S, r); all.updatedAt = Date.now();
-      applyRemote(all, true); await syncPush();
-    }
+    else { applyRemote(r); setSync("ok"); }                      // este aparato todavía no estaba al día: la nube manda
   } catch (e) { syncFail(e); }
   syncBusy = false;
   mediaTick();   // después de sincronizar los datos: subir y bajar fotos
@@ -2977,12 +2956,11 @@ async function syncConnect(token) {
     if (found) {
       SYNC.gist = found.id;
       const r = await remoteRead();
-      // nunca se reemplaza nada: si este dispositivo ya tenía datos, se juntan con los de la nube
+      // La nube es ley: un aparato que se conecta solo recibe. Recién después, ya sincronizado, puede agregar cosas.
       if (r) {
-        const own = hasLocalData(), all = own ? unite(r, S) : r;
-        if (own) { all.updatedAt = Date.now(); applyRemote(all, true); await syncPush(); }
-        else { applyRemote(all); setSync("ok"); }
-      } else { S.updatedAt = Date.now(); lsSet(STORE_KEY, JSON.stringify(S)); await syncPush(); }
+        if (hasLocalData()) lsSet("manuhq-antes-de-conectar", JSON.stringify(S));   // copia silenciosa, por las dudas
+        applyRemote(r); setSync("ok");
+      } else { S.updatedAt = Date.now(); lsSet(STORE_KEY, JSON.stringify(S)); await syncPush(); }   // nube vacía: se sube lo de acá
     } else {
       S.updatedAt = S.updatedAt || Date.now(); lsSet(STORE_KEY, JSON.stringify(S));
       const g = await gh("/gists", { method: "POST", body: JSON.stringify({ description: "Manu HQ · datos sincronizados", public: false, files: { [SYNC_FILE]: { content: JSON.stringify(S) } } }) });
@@ -3407,18 +3385,28 @@ async function scPlayUrl(url) {
 }
 
 /* Nombre y portada de cada link, desde el oEmbed público de SoundCloud */
-const scEnriched = new Set();
-async function enrichSc(it) {
+const scEnriched = new Set(), scTries = {};
+let scQueue = Promise.resolve();
+function enrichSc(it) {
   if (scEnriched.has(it.id) || (it.name && it.img)) return;
   scEnriched.add(it.id);
-  try {
-    const r = await fetch("https://soundcloud.com/oembed?format=json&url=" + encodeURIComponent(it.url));
-    const x = S.sc.find((m) => m.id === it.id); if (!x) return;
-    if (r.status === 404) x.name = x.name || "Link no encontrado";
-    else { const j = await r.json(); x.name = x.name || j.title || ""; x.img = j.thumbnail_url || ""; }
-    save(); renderSc(); updateSc();
-  } catch (e) { /* sin conexión: queda para la próxima vez que abras el menú */ }
+  scQueue = scQueue.then(async () => {      // de a uno: pedir 30 juntos hace que SoundCloud rechace algunos
+    try {
+      const r = await fetch("https://soundcloud.com/oembed?format=json&url=" + encodeURIComponent(it.url));
+      if (!r.ok && r.status !== 404) throw new Error("reintentar");
+      const j = r.status === 404 ? null : await r.json();
+      const x = S.sc.find((m) => m.id === it.id); if (!x) return;
+      if (!j) x.name = x.name || "Link no encontrado";
+      else { x.name = x.name || j.title || ""; x.img = j.thumbnail_url || ""; }
+      save(); renderSc(); updateSc();
+    } catch (e) {
+      scTries[it.id] = (scTries[it.id] || 0) + 1;
+      if (scTries[it.id] < 3) setTimeout(() => { scEnriched.delete(it.id); enrichSc(it); }, 4000 * scTries[it.id]);
+    }
+    await new Promise((ok) => setTimeout(ok, 120));
+  });
 }
+const scTitle = (x) => x.name || scShort(x.url).split("/").pop().replace(/-/g, " ");   // mientras no haya título, el del link
 function renderSc() {
   if (!scReady) return;
   const q = scq.q.trim(), urls = scLinks(q), isUrl = urls.length > 0;
@@ -3427,7 +3415,7 @@ function renderSc() {
   const row = (x) => `<li class="mm-row ${x.url === scNow?.url ? "on" : ""}" data-mk="s:${x.id}"><span class="mm-grip" title="Arrastrá para reordenar" aria-hidden="true">⠿</span>
     <button class="mm-main" type="button" data-s="play" data-id="${x.id}">
       <span class="mm-cov" ${x.img ? `style="background-image:url('${esc(x.img)}')"` : ""}></span>
-      <span class="mm-t"><b>${esc(x.name || "Cargando…")}</b><small>${esc(scShort(x.url))}</small></span>
+      <span class="mm-t"><b>${esc(scTitle(x))}</b><small>${esc(scShort(x.url))}</small></span>
       ${x.url === scNow?.url && scPlaying ? `<span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>` : ""}
     </button>
     <button class="mm-act" type="button" data-s="del" data-id="${x.id}" title="Quitar de la lista" aria-label="Quitar">✕</button></li>`;

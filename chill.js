@@ -118,7 +118,7 @@ function chPlayer(k) {
 }
 function chTiles() {
   const tile = (k, x, cur, playing) => `<button type="button" class="ch-tile ${cur ? "on" : ""}" data-act="chill-pick" data-k="${k}" data-id="${x.id}">
-    <span class="ch-cover" ${chBg(x.img)}>${x.img ? "" : "♪"}${cur && playing ? `<span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>` : ""}</span><b>${esc(x.name || "Cargando…")}</b><small>${k === "sp" ? "Spotify" : "SoundCloud"}${x.folder ? " · " + esc(x.folder) : ""}</small></button>`;
+    <span class="ch-cover" ${chBg(x.img)}>${x.img ? "" : "♪"}${cur && playing ? `<span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>` : ""}</span><b>${esc(k === "sc" ? scTitle(x) : x.name || "Spotify")}</b><small>${k === "sp" ? "Spotify" : "SoundCloud"}${x.folder ? " · " + esc(x.folder) : ""}</small></button>`;
   return S.music.map((x) => tile("sp", x, x.uri === nowM.uri, isPlaying)).join("") + S.sc.map((x) => tile("sc", x, x.url === scNow?.url, scPlaying)).join("")
     || `<p class="empty">Todavía no guardaste música. Abrí "Mi lista" en un reproductor y pegá links.</p>`;
 }
