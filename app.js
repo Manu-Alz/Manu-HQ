@@ -61,6 +61,7 @@ const cleanTag = (s) => { const t = (s || "").trim().toLowerCase().replace(/\s+/
 const ICONS = {
   inicio: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   rutina: "M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12",
+  chill: "M4 13a8 8 0 0 1 16 0M4 13v4a2 2 0 0 0 2 2h1v-6H4M20 13v4a2 2 0 0 1-2 2h-1v-6h3",
   hobbys: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
   sobrecarga: "M3 17l6-6 4 4 8-8M15 7h6v6",
   judo: "M3 9h18v4H3zM10 13l-2.5 8M14 13l2.5 8M12 3v6",
@@ -85,7 +86,7 @@ const ICONS = {
   ideas: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z",
 };
 const NAV = [
-  { group: null, items: [["inicio", "Inicio"], ["stats", "Dashboard"]] },
+  { group: null, items: [["inicio", "Inicio"], ["stats", "Dashboard"], ["chill", "Chill zone"]] },
   { group: "Cuerpo", items: [["rutina", "Gym"], ["sobrecarga", "Sobrecarga"], ["judo", "Judo"], ["surf", "Surf"], ["comida", "Comida"], ["fisico", "Cambio físico"]] },
   { group: "Día a día", items: [["calendario", "Calendario"], ["habitos", "Hábitos"], ["compras", "Compras"], ["hobbys", "Hobbys"], ["diario", "Diario"]] },
   { group: "Aprender", items: [["estudio", "Estudio"], ["idiomas", "Idiomas"], ["lectura", "Lectura"]] },
@@ -1447,6 +1448,8 @@ const VIEWS = {
     <div class="bento">${days.map(({ dow, d }) => `<div class="card c-6"><div class="card-head"><div><span class="label-sm">${DAY_NAMES[dow]}</span><h2 style="margin-top:4px">${sessionName(d)}</h2></div></div><ul class="list ov-list">${d.items.map((i) => row({ i, ex: slug(i.n) })).join("")}</ul></div>`).join("") || `<div class="card c-12"><p class="empty">Plan-73 todavía no cargó los días de pesas.</p></div>`}</div>`;
   },
 
+  chill() { return chillView(); },
+
   hobbys() { return hobbyView(); },
 
   judo() {
@@ -2524,6 +2527,7 @@ function act(el) {
     case "hob-cancel": hobEdit = null; render(); return;
     case "hob-next": { const h = byId(S.hobbies); if (h) h.status = HOB_STATUS[(HOB_STATUS.findIndex((x) => x[0] === h.status) + 1) % HOB_STATUS.length][0]; break; }
     case "hob-starter": HOB_STARTERS.forEach(([topic, list]) => list.forEach((name) => hobbyAdd({ name, topic }))); toast("Ideas cargadas: borrá lo que no te sirva"); break;
+    case "chill-toggle": case "chill-prev": case "chill-next": case "chill-list": case "chill-pick": case "chill-scene": case "chill-full": case "chill-snd": case "chill-mute": case "chill-br": case "chill-br-mode": case "chill-tm": case "chill-tm-pause": case "chill-tm-reset": chillAct(a, el); return;
     case "me-edit": menuEdit = !menuEdit; renderNav(); return;
     case "me-up": case "me-down": { const c = menuCfg(); menuMove(c, id, a === "me-up" ? -1 : 1); menuSave(c); return; }
     case "me-eye": { const c = menuCfg(); c.hidden = c.hidden.includes(id) ? c.hidden.filter((x) => x !== id) : [...c.hidden, id]; menuSave(c); return; }
@@ -3080,6 +3084,7 @@ function updateMini() {
   $("#mini-open").title = `${o.title} · ${o.sub}`;
   $("#mini-play").setAttribute("aria-label", isPlaying ? "Pausar" : "Reproducir");
   if (!spItem() && !nowM.name) spLookup(nowM.uri, false);
+  chSync();
 }
 function spStep(dir) {
   const n = S.music.length; if (!n) return;
@@ -3093,7 +3098,7 @@ $("#mm-np").addEventListener("click", (e) => {
 });
 function playUri(uri) {
   if (uri === nowM.uri && embedCtl) { wantPlay = false; embedCtl.togglePlay(); return; }   // el mismo: pausa o sigue
-  nowM = { uri }; lsSet(MUSIC_LAST, JSON.stringify(nowM));
+  chSp = { p: 0, d: 0 }; nowM = { uri }; lsSet(MUSIC_LAST, JSON.stringify(nowM));
   isPlaying = false; wantPlay = true;
   updateMini(); renderMusic();
   if (embedCtl) { embedCtl.loadUri(uri); tryPlay(); }
@@ -3226,6 +3231,7 @@ function initMusic() {
         if (/^spotify:(track|episode):/.test(d.playingURI || "") && d.playingURI !== nowM.uri && d.playingURI !== nowM.track?.uri) spLookup(d.playingURI, true);
         if (d.position > 33000 || d.duration > 36000) spLogged(true);   // el preview sin sesión dura 30 s: si pasa de ahí, es la canción completa
         else if (d.duration > 0 && d.duration <= 32000) spLogged(false);
+        chSp = { p: d.position, d: d.duration }; chPos("sp", chSp);
         $("#mini-prog").style.width = d.duration ? Math.min(100, (d.position / d.duration) * 100) + "%" : "0%";
         if (was !== isPlaying) { updateMini(); if (musicOpen()) renderMusic(); }
       });
@@ -3275,6 +3281,7 @@ function updateSc() {
   setNp("#sc-np", o);
   $("#scmini-open").title = `${o.title} · ${o.sub}`;
   $("#scmini-play").setAttribute("aria-label", scPlaying ? "Pausar SoundCloud" : "Reproducir SoundCloud");
+  chSync();
 }
 function scListStep(dir) {
   const n = S.sc.length; if (!n) return;
@@ -3319,6 +3326,7 @@ function scBind() {
   scw.bind(E.PLAY_PROGRESS, (e) => {
     const r = Math.min(1, e.relativePosition || 0);
     $("#scmini-prog").style.width = r * 100 + "%";
+    if (r > 0) { chSc = { p: e.currentPosition, d: e.currentPosition / r }; chPos("sc", chSc); }
     if (r > 0) $("#scmini-open").title = `${scState().title} · ${scTime(e.currentPosition)} / ${scTime(e.currentPosition / r)}`;
   });
   scw.bind(E.ERROR, () => toast("SoundCloud no pudo reproducir ese link"));
@@ -3333,7 +3341,7 @@ function scInfo() {   // el título de lo que suena (en una playlist, la canció
 }
 async function scPlayUrl(url) {
   if (url === scNow?.url && scw) { scw.toggle(); return; }   // el mismo: pausa o sigue
-  scNow = { url, title: "" }; lsSet(SC_LAST, JSON.stringify(scNow)); scPlaying = false; updateSc(); renderSc();
+  chSc = { p: 0, d: 0 }; scNow = { url, title: "" }; lsSet(SC_LAST, JSON.stringify(scNow)); scPlaying = false; updateSc(); renderSc();
   try { await scApi(); } catch (e) { toast("No pude cargar SoundCloud. Probá de nuevo."); return; }
   const box = $("#sc-player");
   if (!scw) {
