@@ -5,7 +5,16 @@
    así la música no se corta al cambiar de sección.
    ========================================================= */
 const CH_SCENES = [["ola", "Ola", "webp"], ["orilla", "Orilla", "webp"], ["aurora", "Aurora", "webp"], ["remolino", "Remolino", "png"], ["espuma", "Explosión", "png"], ["brillo", "Brillo", "png"]];
-const CH_SOUNDS = [["olas", "Olas", "🌊"], ["lluvia", "Lluvia", "🌧️"], ["viento", "Viento", "🍃"], ["fogata", "Fogata", "🔥"], ["grillos", "Grillos", "🌙"], ["marron", "Ruido marrón", "🎧"]];
+const CH_SOUNDS = [
+  ["olas", "Olas", "M2 9c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6-.5M2 15c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6-.5"],
+  ["lluvia", "Lluvia", "M7 14a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6 1.2A3.5 3.5 0 0 1 17 14zM8 17l-1 3M12.5 17l-1 3M17 17l-1 3"],
+  ["viento", "Viento", "M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a3 3 0 1 1-3 3M3 16h6"],
+  ["fogata", "Fogata", "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 1.500 1 2.500 2 2.500 0-3-1-5 1-8zM4 21h16"],
+  ["grillos", "Noche", "M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500zM17 4v3M15.500 5.500h3"],
+  ["marron", "Ruido marrón", "M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"],
+];
+const CH_TABS = [["musica", "Música"], ["ambiente", "Ambiente"], ["respirar", "Respirar"], ["foco", "Timer"]];
+let chTab = "musica";
 const CH_BREATH = { caja: ["Caja 4·4·4·4", [["Inhalá", 4, 1], ["Sostené", 4, 1], ["Exhalá", 4, .55], ["Sostené", 4, .55]]], calma: ["Calma 5·5", [["Inhalá", 5, 1], ["Exhalá", 5, .55]]], dormir: ["Dormir 4·7·8", [["Inhalá", 4, 1], ["Sostené", 7, 1], ["Exhalá", 8, .55]]] };
 const chLs = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const chSave = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -97,12 +106,14 @@ function chPlayer(k) {
   const name = k === "sp" ? "Spotify" : "SoundCloud";
   const btn = (act, ico, label, cls = "") => `<button type="button" class="ch-btn ${cls}" data-act="chill-${act}" data-k="${k}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24"><path d="${ico}"/></svg></button>`;
   return `<div class="card c-6 ch-player ch-${k}" id="ch-${k}">
-    <div class="card-head"><h2>${name}</h2><button class="btn btn-sm btn-ghost" type="button" data-act="chill-list" data-k="${k}">Mi lista</button></div>
-    <div class="ch-disc"><div class="ch-art"></div></div>
-    <b class="ch-title">—</b><span class="ch-sub"></span>
-    <div class="ch-seek"><span class="mono ch-pos">0:00</span><input type="range" min="0" max="1000" value="0" data-chill="seek" data-k="${k}" aria-label="Avanzar en ${name}" /><span class="mono ch-dur">0:00</span></div>
-    <div class="ch-ctl">${btn("prev", chIco.prev, "Anterior")}${btn("toggle", chIco.play, "Reproducir", "main")}${btn("next", chIco.next, "Siguiente")}</div>
-    ${k === "sc" ? `<label class="ch-vol"><span class="small muted">Volumen</span><input type="range" min="0" max="100" value="${scVol()}" data-chill="vol" aria-label="Volumen de SoundCloud" /></label>` : `<p class="small muted ch-vol">El volumen de Spotify se maneja desde tu dispositivo.</p>`}
+    <div class="ch-art">${k === "sp" ? "♫" : "☁"}</div>
+    <div class="ch-info">
+      <div class="ch-top"><span class="ch-src">${name}</span><button class="ch-list" type="button" data-act="chill-list" data-k="${k}">Mi lista ↗</button></div>
+      <b class="ch-title">—</b><span class="ch-sub"></span>
+      <div class="ch-seek"><span class="mono ch-pos">0:00</span><input type="range" min="0" max="1000" value="0" data-chill="seek" data-k="${k}" aria-label="Avanzar en ${name}" /><span class="mono ch-dur">0:00</span></div>
+      <div class="ch-ctl">${btn("prev", chIco.prev, "Anterior")}${btn("toggle", chIco.play, "Reproducir", "main")}${btn("next", chIco.next, "Siguiente")}
+      ${k === "sc" ? `<input class="ch-vol" type="range" min="0" max="100" value="${scVol()}" data-chill="vol" aria-label="Volumen de SoundCloud" title="Volumen" />` : ""}</div>
+    </div>
   </div>`;
 }
 function chTiles() {
@@ -119,6 +130,7 @@ function chSync() {
     set(".ch-title", o.title); set(".ch-sub", o.sub);
     const art = c.querySelector(".ch-art"), img = k === "sc" ? (o.img || "").replace("-large.", "-t500x500.") : o.img;
     if (art.dataset.img !== img) { art.dataset.img = img; art.style.backgroundImage = img ? `url("${img.replace(/"/g, "%22")}")` : ""; art.classList.toggle("has", !!img); }
+    art.classList.toggle("has", !!img);
     c.classList.toggle("playing", !!o.on);
     const b = c.querySelector(".ch-btn.main"); b.querySelector("path").setAttribute("d", o.on ? chIco.pause : chIco.play); b.setAttribute("aria-label", o.on ? "Pausar" : "Reproducir");
     chPos(k, pos);
@@ -138,32 +150,33 @@ function chillView() {
   const sc = CH_SCENES.find((x) => x[0] === chScene) || CH_SCENES[0], h = new Date().getHours();
   const hi = h < 6 ? "Noche tranquila" : h < 12 ? "Buen día, sin apuro" : h < 20 ? "Tarde para bajar un cambio" : "Buenas noches";
   setTimeout(() => { chSync(); chTick(); if (chBr.run) { clearTimeout(chBr.t); chBreathStep(); } S.music.forEach(enrich); S.sc.forEach(enrichSc); });
+  const panel = (id, html) => `<section class="ch-panel" data-panel="${id}" ${chTab === id ? "" : "hidden"}>${html}</section>`;
   return `<div id="chill-root">
-    <div class="ch-hero" id="ch-hero" style="background-image:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.62)),url('fondos/${sc[0]}.${sc[2]}')">
-      <div class="ch-hero-top"><div class="ch-scenes">${CH_SCENES.map(([k, n, e]) => `<button type="button" class="ch-scene ${k === sc[0] ? "on" : ""}" data-act="chill-scene" data-k="${k}" style="background-image:url('fondos/${k}.${e}')" aria-label="Escena ${n}" title="${n}"></button>`).join("")}</div>
-        <button type="button" class="ch-full" data-act="chill-full">⛶ Pantalla completa</button></div>
-      <div class="ch-hero-mid"><span class="ch-clock" id="ch-clock">--:--</span><h1>Chill zone</h1><p>${hi}. Poné algo, mezclá sonidos y respirá.</p></div>
+    <div class="ch-hero" id="ch-hero" style="background-image:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,0) 40%,rgba(0,0,0,.78)),url('fondos/${sc[0]}.${sc[2]}')">
+      <div class="ch-hero-top"><h1>Chill zone</h1>
+        <div class="ch-hero-tools"><div class="ch-scenes">${CH_SCENES.map(([k, n, e]) => `<button type="button" class="ch-scene ${k === sc[0] ? "on" : ""}" data-act="chill-scene" data-k="${k}" style="background-image:url('fondos/${k}.${e}')" aria-label="Escena ${n}" title="${n}"></button>`).join("")}</div>
+        <button type="button" class="ch-full" data-act="chill-full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button></div></div>
+      <div class="ch-hero-mid"><span class="ch-clock" id="ch-clock">--:--</span><p>${hi}.</p></div>
     </div>
-    <div class="bento">${chPlayer("sp")}${chPlayer("sc")}</div>
-    <div class="card ch-block"><div class="card-head"><h2>Mi música</h2><span class="sub">Tocá una portada</span></div><div class="ch-tiles" id="ch-tiles"></div></div>
-    <div class="card ch-block"><div class="card-head"><h2>Sonidos ambiente</h2><button class="btn btn-sm btn-ghost" type="button" data-act="chill-mute">Silenciar todo</button></div>
-      <p class="small muted" style="margin:-4px 0 14px">Se pueden mezclar entre sí y con la música. Siguen sonando si cambiás de sección.</p>
-      <div class="ch-sounds">${CH_SOUNDS.map(([k, n, ic]) => `<div class="ch-snd ${chOn[k] ? "on" : ""}" data-snd="${k}"><button type="button" data-act="chill-snd" data-k="${k}" aria-pressed="${!!chOn[k]}"><span class="ch-snd-ic">${ic}</span><b>${n}</b></button><input type="range" min="0" max="100" value="${chMix[k] || 50}" data-chill="snd" data-k="${k}" aria-label="Volumen de ${n}" /></div>`).join("")}</div></div>
-    <div class="bento">
-      <div class="card c-6 ch-breath"><div class="card-head"><h2>Respirar</h2></div>
-        <div class="ch-ring"><div class="ch-ball" id="ch-ball"></div><span id="ch-br-txt">${chBr.run ? "" : "Cuando quieras"}</span></div>
-        <div class="filters">${Object.entries(CH_BREATH).map(([k, [n]]) => `<button type="button" class="chip ${chBr.mode === k ? "on" : ""}" data-act="chill-br-mode" data-k="${k}">${n}</button>`).join("")}</div>
-        <button type="button" class="btn btn-primary ch-big" data-act="chill-br">${chBr.run ? "Parar" : "Empezar"}</button></div>
-      <div class="card c-6 ch-timer"><div class="card-head"><h2>Temporizador</h2></div>
-        <div class="ch-tm" id="ch-tm">${chFmt(chLeft())}</div>
-        <div class="progress"><div id="ch-tm-bar"></div></div>
-        <div class="filters">${[5, 10, 25, 45, 60].map((m) => `<button type="button" class="chip ${chTm.total === m * 60 ? "on" : ""}" data-act="chill-tm" data-m="${m}">${m} min</button>`).join("")}</div>
-        <div class="ch-tm-ctl"><button type="button" class="btn btn-primary ch-big" data-act="chill-tm-pause" ${chTm.total ? "" : "disabled"}>${chTm.total && !chTm.end ? "Seguir" : "Pausar"}</button><button type="button" class="btn ch-big" data-act="chill-tm-reset" ${chTm.total ? "" : "disabled"}>Cancelar</button></div></div>
-    </div></div>`;
+    <div class="ch-menu" role="tablist">${CH_TABS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${chTab === k}" class="${chTab === k ? "on" : ""}" data-act="chill-tab" data-k="${k}">${n}</button>`).join("")}</div>
+    ${panel("musica", `<div class="bento">${chPlayer("sp")}${chPlayer("sc")}</div>
+      <div class="card ch-lib"><div class="card-head"><h2>Mi música</h2><span class="sub">Tocá una portada</span></div><div class="ch-tiles" id="ch-tiles"></div></div>`)}
+    ${panel("ambiente", `<div class="card"><div class="card-head"><h2>Sonidos ambiente</h2><button class="btn btn-sm btn-ghost" type="button" data-act="chill-mute">Silenciar todo</button></div>
+      <p class="small muted ch-note">Mezclalos entre sí y con la música. Siguen sonando si cambiás de sección.</p>
+      <div class="ch-sounds">${CH_SOUNDS.map(([k, n, ic]) => `<div class="ch-snd ${chOn[k] ? "on" : ""}" data-snd="${k}"><button type="button" data-act="chill-snd" data-k="${k}" aria-pressed="${!!chOn[k]}"><span class="ch-snd-ic"><svg viewBox="0 0 24 24"><path d="${ic}"/></svg></span><b>${n}</b></button><input type="range" min="0" max="100" value="${chMix[k] || 50}" data-chill="snd" data-k="${k}" aria-label="Volumen de ${n}" /></div>`).join("")}</div></div>`)}
+    ${panel("respirar", `<div class="card ch-center"><div class="ch-ring"><div class="ch-ball" id="ch-ball"></div><span id="ch-br-txt">${chBr.run ? "" : "Cuando quieras"}</span></div>
+      <div class="ch-opts">${Object.entries(CH_BREATH).map(([k, [n]]) => `<button type="button" class="chip ${chBr.mode === k ? "on" : ""}" data-act="chill-br-mode" data-k="${k}">${n}</button>`).join("")}</div>
+      <button type="button" class="btn btn-primary ch-big" data-act="chill-br">${chBr.run ? "Parar" : "Empezar"}</button></div>`)}
+    ${panel("foco", `<div class="card ch-center"><div class="ch-tm" id="ch-tm">${chFmt(chLeft())}</div>
+      <div class="progress"><div id="ch-tm-bar"></div></div>
+      <div class="ch-opts">${[5, 10, 25, 45, 60].map((m) => `<button type="button" class="chip ${chTm.total === m * 60 ? "on" : ""}" data-act="chill-tm" data-m="${m}">${m} min</button>`).join("")}</div>
+      <div class="ch-tm-ctl"><button type="button" class="btn btn-primary ch-big" data-act="chill-tm-pause" ${chTm.total ? "" : "disabled"}>${chTm.total && !chTm.end ? "Seguir" : "Pausar"}</button><button type="button" class="btn ch-big" data-act="chill-tm-reset" ${chTm.total ? "" : "disabled"}>Cancelar</button></div></div>`)}
+  </div>`;
 }
 function chillAct(a, el) {
   const k = el.dataset.k;
   switch (a) {
+    case "chill-tab": chTab = k; render(); break;
     case "chill-toggle": $(k === "sp" ? "#mini-play" : "#scmini-play").click(); break;
     case "chill-prev": case "chill-next": (k === "sp" ? spStep : scStep)(a === "chill-next" ? 1 : -1); break;
     case "chill-list": k === "sp" ? openMusic() : openSc(); break;

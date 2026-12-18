@@ -2527,7 +2527,7 @@ function act(el) {
     case "hob-cancel": hobEdit = null; render(); return;
     case "hob-next": { const h = byId(S.hobbies); if (h) h.status = HOB_STATUS[(HOB_STATUS.findIndex((x) => x[0] === h.status) + 1) % HOB_STATUS.length][0]; break; }
     case "hob-starter": HOB_STARTERS.forEach(([topic, list]) => list.forEach((name) => hobbyAdd({ name, topic }))); toast("Ideas cargadas: borrá lo que no te sirva"); break;
-    case "chill-toggle": case "chill-prev": case "chill-next": case "chill-list": case "chill-pick": case "chill-scene": case "chill-full": case "chill-snd": case "chill-mute": case "chill-br": case "chill-br-mode": case "chill-tm": case "chill-tm-pause": case "chill-tm-reset": chillAct(a, el); return;
+    case "chill-toggle": case "chill-prev": case "chill-next": case "chill-list": case "chill-pick": case "chill-scene": case "chill-full": case "chill-snd": case "chill-mute": case "chill-br": case "chill-br-mode": case "chill-tm": case "chill-tm-pause": case "chill-tm-reset": case "chill-tab": chillAct(a, el); return;
     case "me-edit": menuEdit = !menuEdit; renderNav(); return;
     case "me-up": case "me-down": { const c = menuCfg(); menuMove(c, id, a === "me-up" ? -1 : 1); menuSave(c); return; }
     case "me-eye": { const c = menuCfg(); c.hidden = c.hidden.includes(id) ? c.hidden.filter((x) => x !== id) : [...c.hidden, id]; menuSave(c); return; }
